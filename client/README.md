@@ -21,7 +21,8 @@ client/
     │   ├── users.js          # listUsersApi, getUserApi, updateUserAccessApi, fetchRolesMetaApi
     │   ├── products.js       # Product CRUD, stock adjustments & Stock Ledger queries
     │   ├── boms.js           # BoM & Work Center CRUD API helpers
-    │   └── purchases.js      # Vendor & Purchase Order workflow API helpers
+    │   ├── purchases.js      # Vendor & Purchase Order workflow API helpers
+    │   └── sales.js          # Customer, Sales Order, Impact Preview & Delivery helpers
     ├── context/
     │   └── AuthContext.jsx   # Session state, JWT persistence & canAccessModule() helper
     ├── components/
@@ -37,8 +38,10 @@ client/
         │   └── ProductsPage.jsx    # Products List/Kanban, Product Form (MTO/MTS) & Stock Ledger Drawer
         ├── bom/
         │   └── BomsPage.jsx        # BoM List, Form (Components & Work Orders tabs) & Work Centers Drawer
-        └── purchases/
-            └── PurchasesPage.jsx   # PO List/Kanban, PO Form, Receive Goods Modal & Vendors Drawer
+        ├── purchases/
+        │   └── PurchasesPage.jsx   # PO List/Kanban, PO Form, Receive Goods Modal & Vendors Drawer
+        └── sales/
+            └── SalesPage.jsx       # SO List/Kanban, SO Form, MTO Impact Preview, Deliver Modal & Customers Drawer
 ```
 
 ---
@@ -63,7 +66,8 @@ client/
 | `/products` | `ProtectedRoute` | Products List/Kanban View, Product Form View (MTS/MTO setup) & Stock Ledger Drawer |
 | `/boms` | `ProtectedRoute` | Bills of Materials List/Form View (`Components` & `Work Orders` tabs) + Work Centers Drawer |
 | `/purchases` | `ProtectedRoute` | Purchase Orders List/Kanban View, PO Form, Receive Modal & Vendors Drawer |
-| `/modules/:slug` | `ProtectedRoute` | Placeholder routes for upcoming Modules 5–7 |
+| `/sales` | `ProtectedRoute` | Sales Orders List/Kanban View, SO Form, MTO Impact Preview, Deliver Modal & Customers Drawer |
+| `/modules/:slug` | `ProtectedRoute` | Placeholder routes for upcoming Modules 6–7 |
 
 ---
 

@@ -30,17 +30,23 @@ server/
 │   │   ├── StockLedger.js    # Immutable inventory movement history
 │   │   ├── WorkCenter.js     # Physical factory locations (Assembly Line, Paint Floor, Packing)
 │   │   ├── Bom.js            # Bill of Materials (components, operations, durations)
-│   │   ├── Vendor.js         # Supplier directory (VND-XXXXXX)
-│   │   └── PurchaseOrder.js  # PO workflow (Draft -> Confirmed -> Partial/Full Received)
+│   │   ├── Vendor.js             # Supplier directory (VND-XXXXXX)
+│   │   ├── PurchaseOrder.js      # PO workflow (Draft -> Confirmed -> Partial/Full Received)
+│   │   ├── Customer.js           # Customer directory (CUST-XXXXXX)
+│   │   ├── ManufacturingOrder.js # MO + Work Orders schema (populated from BoM / MTO)
+│   │   └── SalesOrder.js         # SO workflow + linked auto-created PO/MO references
 │   ├── services/
-│   │   ├── auth.service.js       # Signup, login, profile updates & staff directory
-│   │   ├── user.service.js       # Admin user search, position & permission management
-│   │   ├── inventory.service.js  # Atomic adjustOnHand, reserveAvailableStock, release, consume
-│   │   ├── product.service.js    # Product CRUD, Procure on Demand validation & ledger queries
-│   │   ├── workCenter.service.js # Work Center CRUD & sequential WC- codes
-│   │   ├── bom.service.js        # BoM CRUD, circular-dependency guard & cost/duration totals
-│   │   ├── vendor.service.js     # Vendor CRUD & sequential VND- codes
-│   │   └── purchase.service.js   # PO workflow, partial/full receive & StockLedger updates
+│   │   ├── auth.service.js        # Signup, login, profile updates & staff directory
+│   │   ├── user.service.js        # Admin user search, position & permission management
+│   │   ├── inventory.service.js   # Atomic adjustOnHand, reserveAvailableStock, release, consume
+│   │   ├── product.service.js     # Product CRUD, Procure on Demand validation & ledger queries
+│   │   ├── workCenter.service.js  # Work Center CRUD & sequential WC- codes
+│   │   ├── bom.service.js         # BoM CRUD, circular-dependency guard & cost/duration totals
+│   │   ├── vendor.service.js      # Vendor CRUD & sequential VND- codes
+│   │   ├── purchase.service.js    # PO workflow, partial/full receive & StockLedger updates
+│   │   ├── customer.service.js    # Customer CRUD & sequential CUST- codes
+│   │   ├── procurement.service.js # MTO shortage engine spawning PO / MO with scaled BoM
+│   │   └── sales.service.js       # SO workflow, impact preview, reserve, deliver & cancel
 │   ├── controllers/
 │   │   ├── auth.controller.js
 │   │   ├── user.controller.js
@@ -48,7 +54,9 @@ server/
 │   │   ├── workCenter.controller.js
 │   │   ├── bom.controller.js
 │   │   ├── vendor.controller.js
-│   │   └── purchase.controller.js
+│   │   ├── purchase.controller.js
+│   │   ├── customer.controller.js
+│   │   └── sales.controller.js
 │   ├── routes/
 │   │   ├── health.routes.js     # GET /api/v1/health
 │   │   ├── auth.routes.js       # /api/v1/auth/*
@@ -57,18 +65,22 @@ server/
 │   │   ├── workCenter.routes.js # /api/v1/work-centers/*
 │   │   ├── bom.routes.js        # /api/v1/boms/*
 │   │   ├── vendor.routes.js     # /api/v1/vendors/*
-│   │   └── purchase.routes.js   # /api/v1/purchase-orders/*
+│   │   ├── purchase.routes.js   # /api/v1/purchase-orders/*
+│   │   ├── customer.routes.js   # /api/v1/customers/*
+│   │   └── sales.routes.js      # /api/v1/sales-orders/*
 │   └── seed/
 │       ├── seedUsers.js      # Seeds sysadmin + sample Sales/Purchase/Manufacturing users
 │       ├── seedProducts.js   # Seeds Shiv Furniture Works finished goods & raw materials
 │       ├── seedBoms.js       # Seeds Work Centers & Wooden Table / Dining Table BoMs
-│       └── seedPurchases.js  # Seeds Plastofact IN, ORM Metals & sample Purchase Orders
+│       ├── seedPurchases.js  # Seeds Plastofact IN, ORM Metals & sample Purchase Orders
+│       └── seedSales.js      # Seeds Suzuki India, MRF Ltd. & sample MTS/MTO Sales Orders
 └── tests/
     ├── health.test.js              # Health & 404 tests
     ├── auth-rbac.test.js           # Signup, login, profile immutability & RBAC matrix tests
     ├── products-inventory.test.js  # Sequential refs, MTS/MTO rules, concurrency & StockLedger tests
     ├── bom-workcenters.test.js     # Work Centers, BoM totals, circular dependency & RBAC tests
-    └── purchases.test.js           # Vendor CRUD, PO state machine, partial/full receive & RBAC tests
+    ├── purchases.test.js           # Vendor CRUD, PO state machine, partial/full receive & RBAC tests
+    └── sales-procurement.test.js   # MTS vs MTO (PO/MO auto-creation), impact preview, deliver & cancel
 ```
 
 ---
@@ -165,6 +177,23 @@ Base URL: `/api/v1`
 | `POST` | `/api/v1/purchase-orders/:id/receive` | `purchase:edit` | Receive partial/full goods (`+OnHand` & `PURCHASE_RECEIVE` ledger) |
 | `POST` | `/api/v1/purchase-orders/:id/cancel` | `purchase:approve` | Cancel `Draft` or `Confirmed` PO |
 
+### Customers, Sales Orders & MTO Automation (Module 5 — RBAC `sales`)
+
+| Method | Endpoint | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/customers` | `sales:view` | List/search active customers |
+| `POST` | `/api/v1/customers` | `sales:create` | Create Customer (`CUST-XXXXXX`) |
+| `PATCH` | `/api/v1/customers/:id` | `sales:edit` | Update Customer details |
+| `DELETE` | `/api/v1/customers/:id` | `sales:delete` | Soft-delete Customer |
+| `GET` | `/api/v1/sales-orders` | `sales:view` | List/search SOs (`?status=&mine=true`) |
+| `GET` | `/api/v1/sales-orders/:id` | `sales:view` | Fetch populated SO + linked auto-created POs/MOs |
+| `GET` | `/api/v1/sales-orders/:id/preview-impact` | `sales:view` | Pre-confirm Impact Simulator (reservation + MTO shortage preview) |
+| `POST` | `/api/v1/sales-orders` | `sales:create` | Create `Draft` SO (`SO-XXXXXX`) |
+| `PATCH` | `/api/v1/sales-orders/:id` | `sales:edit` | Edit `Draft` SO |
+| `POST` | `/api/v1/sales-orders/:id/confirm` | `sales:approve` | Reserve available stock & auto-spawn PO/MO for MTO shortages |
+| `POST` | `/api/v1/sales-orders/:id/deliver` | `sales:edit` | Deliver partial/full goods (`-OnHand`, `-Reserved` & `SALES_DELIVER` ledger) |
+| `POST` | `/api/v1/sales-orders/:id/cancel` | `sales:approve` | Cancel `Draft`/`Confirmed` SO & release reserved stock |
+
 ---
 
 ## Scripts & Testing
@@ -176,5 +205,6 @@ npm --prefix server run seed:users      # Seed System Admin & demo users
 npm --prefix server run seed:products   # Seed Shiv Furniture Works products
 npm --prefix server run seed:boms       # Seed Work Centers & sample furniture BoMs
 npm --prefix server run seed:purchases  # Seed Vendors & sample Purchase Orders
+npm --prefix server run seed:sales      # Seed Customers & sample MTS/MTO Sales Orders
 npm --prefix server test                # Run Vitest + Supertest suite
 ```
