@@ -11,6 +11,8 @@ import workCenterRoutes from './routes/workCenter.routes.js';
 import bomRoutes from './routes/bom.routes.js';
 import vendorRoutes from './routes/vendor.routes.js';
 import purchaseRoutes from './routes/purchase.routes.js';
+import customerRoutes from './routes/customer.routes.js';
+import salesRoutes from './routes/sales.routes.js';
 import { notFoundHandler, errorHandler } from './middleware/error.middleware.js';
 
 export function createApp() {
@@ -37,6 +39,8 @@ export function createApp() {
   app.use('/api/v1/boms', bomRoutes);
   app.use('/api/v1/vendors', vendorRoutes);
   app.use('/api/v1/purchase-orders', purchaseRoutes);
+  app.use('/api/v1/customers', customerRoutes);
+  app.use('/api/v1/sales-orders', salesRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

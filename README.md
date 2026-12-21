@@ -49,6 +49,7 @@ npm --prefix server run seed:users
 npm --prefix server run seed:products
 npm --prefix server run seed:boms
 npm --prefix server run seed:purchases
+npm --prefix server run seed:sales
 ```
 From the root `ERP/` directory:
 ```bash
@@ -74,8 +75,8 @@ npm run build   # Builds production bundle in client/dist/
 | **Module 2** | Completed | Products, MTS/MTO Procurement Config & Stock Ledger |
 | **Module 3** | Completed | Work Centers & Bill of Materials (BoM) |
 | **Module 4** | Completed | Purchase Orders & Vendor Receiving |
-| **Module 5** | Next | Sales Orders & Automated Procurement Engine (MTS / MTO) |
-| **Module 6** | Planned | Manufacturing Orders (MO) & Shop-Floor Work Orders |
+| **Module 5** | Completed | Sales Orders & Automated Procurement Engine (MTS / MTO) |
+| **Module 6** | Next | Manufacturing Orders (MO) & Shop-Floor Work Orders |
 | **Module 7** | Planned | Audit Logs & Demand-to-Delivery Traceability |
 | **Module 8** | Planned | Real-Time Operational Dashboard & Seed Data |
 
