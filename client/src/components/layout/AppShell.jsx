@@ -23,7 +23,7 @@ const MASTER_MENU_ITEMS = [
   { label: 'App Dashboard', to: '/', icon: LayoutDashboard, module: null },
   { label: 'Sale Orders', to: '/sales', icon: ShoppingCart, module: 'sales' },
   { label: 'Purchase Orders', to: '/purchases', icon: Truck, module: 'purchase' },
-  { label: 'Manufacturing Orders', to: '/modules/manufacturing', icon: Factory, module: 'manufacturing' },
+  { label: 'Manufacturing Orders', to: '/manufacturing', icon: Factory, module: 'manufacturing' },
   { label: 'Bills of Materials', to: '/boms', icon: Layers, module: 'bom' },
   { label: 'Products', to: '/products', icon: Package, module: 'product' },
   { label: 'Audit Logs', to: '/modules/audit-logs', icon: FileText, module: 'auditLogs' },

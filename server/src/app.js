@@ -13,6 +13,7 @@ import vendorRoutes from './routes/vendor.routes.js';
 import purchaseRoutes from './routes/purchase.routes.js';
 import customerRoutes from './routes/customer.routes.js';
 import salesRoutes from './routes/sales.routes.js';
+import manufacturingRoutes from './routes/manufacturing.routes.js';
 import { notFoundHandler, errorHandler } from './middleware/error.middleware.js';
 
 export function createApp() {
@@ -41,6 +42,7 @@ export function createApp() {
   app.use('/api/v1/purchase-orders', purchaseRoutes);
   app.use('/api/v1/customers', customerRoutes);
   app.use('/api/v1/sales-orders', salesRoutes);
+  app.use('/api/v1/manufacturing-orders', manufacturingRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
