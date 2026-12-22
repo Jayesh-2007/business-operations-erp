@@ -44,9 +44,10 @@ server/
 │   │   ├── bom.service.js         # BoM CRUD, circular-dependency guard & cost/duration totals
 │   │   ├── vendor.service.js      # Vendor CRUD & sequential VND- codes
 │   │   ├── purchase.service.js    # PO workflow, partial/full receive & StockLedger updates
-│   │   ├── customer.service.js    # Customer CRUD & sequential CUST- codes
-│   │   ├── procurement.service.js # MTO shortage engine spawning PO / MO with scaled BoM
-│   │   └── sales.service.js       # SO workflow, impact preview, reserve, deliver & cancel
+│   │   ├── customer.service.js      # Customer CRUD & sequential CUST- codes
+│   │   ├── procurement.service.js   # MTO shortage engine spawning PO / MO with scaled BoM
+│   │   ├── sales.service.js         # SO workflow, impact preview, reserve, deliver & cancel
+│   │   └── manufacturing.service.js # MO workflow, Work Orders execution, consume & produce
 │   ├── controllers/
 │   │   ├── auth.controller.js
 │   │   ├── user.controller.js
@@ -56,31 +57,35 @@ server/
 │   │   ├── vendor.controller.js
 │   │   ├── purchase.controller.js
 │   │   ├── customer.controller.js
-│   │   └── sales.controller.js
+│   │   ├── sales.controller.js
+│   │   └── manufacturing.controller.js
 │   ├── routes/
-│   │   ├── health.routes.js     # GET /api/v1/health
-│   │   ├── auth.routes.js       # /api/v1/auth/*
-│   │   ├── user.routes.js       # /api/v1/users/* (System Admin only)
-│   │   ├── product.routes.js    # /api/v1/products/* (RBAC guarded)
-│   │   ├── workCenter.routes.js # /api/v1/work-centers/*
-│   │   ├── bom.routes.js        # /api/v1/boms/*
-│   │   ├── vendor.routes.js     # /api/v1/vendors/*
-│   │   ├── purchase.routes.js   # /api/v1/purchase-orders/*
-│   │   ├── customer.routes.js   # /api/v1/customers/*
-│   │   └── sales.routes.js      # /api/v1/sales-orders/*
+│   │   ├── health.routes.js        # GET /api/v1/health
+│   │   ├── auth.routes.js          # /api/v1/auth/*
+│   │   ├── user.routes.js          # /api/v1/users/* (System Admin only)
+│   │   ├── product.routes.js       # /api/v1/products/* (RBAC guarded)
+│   │   ├── workCenter.routes.js    # /api/v1/work-centers/*
+│   │   ├── bom.routes.js           # /api/v1/boms/*
+│   │   ├── vendor.routes.js        # /api/v1/vendors/*
+│   │   ├── purchase.routes.js      # /api/v1/purchase-orders/*
+│   │   ├── customer.routes.js      # /api/v1/customers/*
+│   │   ├── sales.routes.js         # /api/v1/sales-orders/*
+│   │   └── manufacturing.routes.js # /api/v1/manufacturing-orders/*
 │   └── seed/
-│       ├── seedUsers.js      # Seeds sysadmin + sample Sales/Purchase/Manufacturing users
-│       ├── seedProducts.js   # Seeds Shiv Furniture Works finished goods & raw materials
-│       ├── seedBoms.js       # Seeds Work Centers & Wooden Table / Dining Table BoMs
-│       ├── seedPurchases.js  # Seeds Plastofact IN, ORM Metals & sample Purchase Orders
-│       └── seedSales.js      # Seeds Suzuki India, MRF Ltd. & sample MTS/MTO Sales Orders
+│       ├── seedUsers.js         # Seeds sysadmin + sample Sales/Purchase/Manufacturing users
+│       ├── seedProducts.js      # Seeds Shiv Furniture Works finished goods & raw materials
+│       ├── seedBoms.js          # Seeds Work Centers & Wooden Table / Dining Table BoMs
+│       ├── seedPurchases.js     # Seeds Plastofact IN, ORM Metals & sample Purchase Orders
+│       ├── seedSales.js         # Seeds Suzuki India, MRF Ltd. & sample MTS/MTO Sales Orders
+│       └── seedManufacturing.js # Seeds sample Manufacturing Orders
 └── tests/
     ├── health.test.js              # Health & 404 tests
     ├── auth-rbac.test.js           # Signup, login, profile immutability & RBAC matrix tests
     ├── products-inventory.test.js  # Sequential refs, MTS/MTO rules, concurrency & StockLedger tests
     ├── bom-workcenters.test.js     # Work Centers, BoM totals, circular dependency & RBAC tests
     ├── purchases.test.js           # Vendor CRUD, PO state machine, partial/full receive & RBAC tests
-    └── sales-procurement.test.js   # MTS vs MTO (PO/MO auto-creation), impact preview, deliver & cancel
+    ├── sales-procurement.test.js   # MTS vs MTO (PO/MO auto-creation), impact preview, deliver & cancel
+    └── manufacturing.test.js       # MO BoM scaling, Work Order execution, consume/produce & RBAC tests
 ```
 
 ---
@@ -194,17 +199,33 @@ Base URL: `/api/v1`
 | `POST` | `/api/v1/sales-orders/:id/deliver` | `sales:edit` | Deliver partial/full goods (`-OnHand`, `-Reserved` & `SALES_DELIVER` ledger) |
 | `POST` | `/api/v1/sales-orders/:id/cancel` | `sales:approve` | Cancel `Draft`/`Confirmed` SO & release reserved stock |
 
+### Manufacturing Orders & Work Orders (Module 6 — RBAC `manufacturing`)
+
+| Method | Endpoint | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/manufacturing-orders` | `manufacturing:view` | List/search MOs (`?status=&mine=true`) with live `componentStatus` |
+| `GET` | `/api/v1/manufacturing-orders/:id` | `manufacturing:view` | Fetch populated MO with component availability & work orders |
+| `POST` | `/api/v1/manufacturing-orders` | `manufacturing:create` | Create `Draft` MO (`MO-XXXXXX`, auto-scales BoM if selected) |
+| `PATCH` | `/api/v1/manufacturing-orders/:id` | `manufacturing:edit` | Edit MO (header in Draft; consumed qty / work orders in active states) |
+| `POST` | `/api/v1/manufacturing-orders/:id/confirm` | `manufacturing:edit` | Reserve components (`MO_RESERVE`) & set `Confirmed` |
+| `POST` | `/api/v1/manufacturing-orders/:id/start` | `manufacturing:edit` | Start production (`In-Progress`) |
+| `POST` | `/api/v1/manufacturing-orders/:id/work-orders/:woId/start` | `manufacturing:edit` | Start specific shop-floor Work Order |
+| `POST` | `/api/v1/manufacturing-orders/:id/work-orders/:woId/complete` | `manufacturing:edit` | Complete Work Order & log `realDurationMinutes` (`To Close` when all done) |
+| `POST` | `/api/v1/manufacturing-orders/:id/produce` | `manufacturing:edit` | Deduct consumed components (`MO_CONSUME`) & add finished goods (`MO_PRODUCE`) |
+| `POST` | `/api/v1/manufacturing-orders/:id/cancel` | `manufacturing:edit` | Cancel MO & release component reservations (`MO_RELEASE`) |
+
 ---
 
 ## Scripts & Testing
 
 ```bash
-npm --prefix server run dev             # Start server with Node --watch
-npm --prefix server start               # Start server in production mode
-npm --prefix server run seed:users      # Seed System Admin & demo users
-npm --prefix server run seed:products   # Seed Shiv Furniture Works products
-npm --prefix server run seed:boms       # Seed Work Centers & sample furniture BoMs
-npm --prefix server run seed:purchases  # Seed Vendors & sample Purchase Orders
-npm --prefix server run seed:sales      # Seed Customers & sample MTS/MTO Sales Orders
-npm --prefix server test                # Run Vitest + Supertest suite
+npm --prefix server run dev                 # Start server with Node --watch
+npm --prefix server start                   # Start server in production mode
+npm --prefix server run seed:users          # Seed System Admin & demo users
+npm --prefix server run seed:products       # Seed Shiv Furniture Works products
+npm --prefix server run seed:boms           # Seed Work Centers & sample furniture BoMs
+npm --prefix server run seed:purchases      # Seed Vendors & sample Purchase Orders
+npm --prefix server run seed:sales          # Seed Customers & sample MTS/MTO Sales Orders
+npm --prefix server run seed:manufacturing  # Seed sample Manufacturing Orders
+npm --prefix server test                    # Run Vitest + Supertest suite
 ```

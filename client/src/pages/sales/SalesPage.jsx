@@ -626,7 +626,7 @@ function SalesOrderFormView({ initialSo, onBack, onOpenCustomers, onSaved }) {
           {(so.linkedManufacturingOrders || []).map((mo) => (
             <Link
               key={mo._id}
-              to="/modules/manufacturing"
+              to="/manufacturing"
               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-amber-300 text-slate-800 font-mono hover:bg-amber-100"
             >
               <Factory className="w-3.5 h-3.5 text-amber-600" />

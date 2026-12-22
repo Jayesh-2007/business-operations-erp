@@ -9,6 +9,7 @@ import { ProductsPage } from './pages/products/ProductsPage.jsx';
 import { BomsPage } from './pages/bom/BomsPage.jsx';
 import { PurchasesPage } from './pages/purchases/PurchasesPage.jsx';
 import { SalesPage } from './pages/sales/SalesPage.jsx';
+import { ManufacturingPage } from './pages/manufacturing/ManufacturingPage.jsx';
 
 const MODULES_ROADMAP = [
   { id: 'Module 0', name: 'Workspace Scaffolding & Healthcheck', status: 'Completed' },
@@ -16,9 +17,9 @@ const MODULES_ROADMAP = [
   { id: 'Module 2', name: 'Products, MTS/MTO Setup & Stock Ledger', status: 'Completed' },
   { id: 'Module 3', name: 'Work Centers & Bill of Materials (BoM)', status: 'Completed' },
   { id: 'Module 4', name: 'Purchase Orders & Vendor Receiving', status: 'Completed' },
-  { id: 'Module 5', name: 'Sales Orders & MTO Procurement Engine', status: 'Ready' },
-  { id: 'Module 6', name: 'Manufacturing Orders & Work Orders', status: 'Next' },
-  { id: 'Module 7', name: 'Audit Logs & Demand-to-Delivery Traceability', status: 'Planned' },
+  { id: 'Module 5', name: 'Sales Orders & MTO Procurement Engine', status: 'Completed' },
+  { id: 'Module 6', name: 'Manufacturing Orders & Work Orders', status: 'Ready' },
+  { id: 'Module 7', name: 'Audit Logs & Demand-to-Delivery Traceability', status: 'Next' },
   { id: 'Module 8', name: 'Real-Time Dashboard & Furniture Seed Data', status: 'Planned' },
 ];
 
@@ -166,6 +167,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <SalesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/manufacturing"
+            element={
+              <ProtectedRoute>
+                <ManufacturingPage />
               </ProtectedRoute>
             }
           />
