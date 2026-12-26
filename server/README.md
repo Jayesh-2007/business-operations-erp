@@ -34,7 +34,8 @@ server/
 │   │   ├── PurchaseOrder.js      # PO workflow (Draft -> Confirmed -> Partial/Full Received)
 │   │   ├── Customer.js           # Customer directory (CUST-XXXXXX)
 │   │   ├── ManufacturingOrder.js # MO + Work Orders schema (populated from BoM / MTO)
-│   │   └── SalesOrder.js         # SO workflow + linked auto-created PO/MO references
+│   │   ├── SalesOrder.js         # SO workflow + linked auto-created PO/MO references
+│   │   └── AuditLog.js           # Immutable audit trail (Create/Update/Delete, field diffs)
 │   ├── services/
 │   │   ├── auth.service.js        # Signup, login, profile updates & staff directory
 │   │   ├── user.service.js        # Admin user search, position & permission management
@@ -46,8 +47,9 @@ server/
 │   │   ├── purchase.service.js    # PO workflow, partial/full receive & StockLedger updates
 │   │   ├── customer.service.js      # Customer CRUD & sequential CUST- codes
 │   │   ├── procurement.service.js   # MTO shortage engine spawning PO / MO with scaled BoM
-│   │   ├── sales.service.js         # SO workflow, impact preview, reserve, deliver & cancel
-│   │   └── manufacturing.service.js # MO workflow, Work Orders execution, consume & produce
+│   │   ├── sales.service.js         # SO workflow, impact preview, traceability, reserve, deliver
+│   │   ├── manufacturing.service.js # MO workflow, Work Orders execution, consume & produce
+│   │   └── audit.service.js         # Audit log writer + KPI & filterable query engine
 │   ├── controllers/
 │   │   ├── auth.controller.js
 │   │   ├── user.controller.js
@@ -58,7 +60,8 @@ server/
 │   │   ├── purchase.controller.js
 │   │   ├── customer.controller.js
 │   │   ├── sales.controller.js
-│   │   └── manufacturing.controller.js
+│   │   ├── manufacturing.controller.js
+│   │   └── audit.controller.js
 │   ├── routes/
 │   │   ├── health.routes.js        # GET /api/v1/health
 │   │   ├── auth.routes.js          # /api/v1/auth/*
@@ -70,7 +73,8 @@ server/
 │   │   ├── purchase.routes.js      # /api/v1/purchase-orders/*
 │   │   ├── customer.routes.js      # /api/v1/customers/*
 │   │   ├── sales.routes.js         # /api/v1/sales-orders/*
-│   │   └── manufacturing.routes.js # /api/v1/manufacturing-orders/*
+│   │   ├── manufacturing.routes.js # /api/v1/manufacturing-orders/*
+│   │   └── audit.routes.js         # /api/v1/audit-logs/*
 │   └── seed/
 │       ├── seedUsers.js         # Seeds sysadmin + sample Sales/Purchase/Manufacturing users
 │       ├── seedProducts.js      # Seeds Shiv Furniture Works finished goods & raw materials
@@ -85,7 +89,8 @@ server/
     ├── bom-workcenters.test.js     # Work Centers, BoM totals, circular dependency & RBAC tests
     ├── purchases.test.js           # Vendor CRUD, PO state machine, partial/full receive & RBAC tests
     ├── sales-procurement.test.js   # MTS vs MTO (PO/MO auto-creation), impact preview, deliver & cancel
-    └── manufacturing.test.js       # MO BoM scaling, Work Order execution, consume/produce & RBAC tests
+    ├── manufacturing.test.js       # MO BoM scaling, Work Order execution, consume/produce & RBAC tests
+    └── audit-traceability.test.js  # AuditLog KPIs/filters, field diffs & SO traceability tree tests
 ```
 
 ---
@@ -193,6 +198,7 @@ Base URL: `/api/v1`
 | `GET` | `/api/v1/sales-orders` | `sales:view` | List/search SOs (`?status=&mine=true`) |
 | `GET` | `/api/v1/sales-orders/:id` | `sales:view` | Fetch populated SO + linked auto-created POs/MOs |
 | `GET` | `/api/v1/sales-orders/:id/preview-impact` | `sales:view` | Pre-confirm Impact Simulator (reservation + MTO shortage preview) |
+| `GET` | `/api/v1/sales-orders/:id/traceability` | `sales:view` | Full Demand-to-Delivery tree (`SO → MO/PO → StockLedger → Audit`) |
 | `POST` | `/api/v1/sales-orders` | `sales:create` | Create `Draft` SO (`SO-XXXXXX`) |
 | `PATCH` | `/api/v1/sales-orders/:id` | `sales:edit` | Edit `Draft` SO |
 | `POST` | `/api/v1/sales-orders/:id/confirm` | `sales:approve` | Reserve available stock & auto-spawn PO/MO for MTO shortages |
@@ -213,6 +219,12 @@ Base URL: `/api/v1`
 | `POST` | `/api/v1/manufacturing-orders/:id/work-orders/:woId/complete` | `manufacturing:edit` | Complete Work Order & log `realDurationMinutes` (`To Close` when all done) |
 | `POST` | `/api/v1/manufacturing-orders/:id/produce` | `manufacturing:edit` | Deduct consumed components (`MO_CONSUME`) & add finished goods (`MO_PRODUCE`) |
 | `POST` | `/api/v1/manufacturing-orders/:id/cancel` | `manufacturing:edit` | Cancel MO & release component reservations (`MO_RELEASE`) |
+
+### Audit Logs (Module 7 — RBAC `auditLogs`)
+
+| Method | Endpoint | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/audit-logs` | `auditLogs:view` | Filterable, paginated audit trail + KPI counts (`?fromDate=&toDate=&userId=&module=&action=&search=&page=`) |
 
 ---
 

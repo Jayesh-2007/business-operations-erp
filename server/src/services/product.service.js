@@ -4,6 +4,7 @@ import { AppError } from '../middleware/error.middleware.js';
 import { getNextSequence } from '../models/Counter.js';
 import { PROCUREMENT_METHODS, Product } from '../models/Product.js';
 import { StockLedger } from '../models/StockLedger.js';
+import { recordAudit, recordAuditBatch } from './audit.service.js';
 import { adjustOnHand, getProductLedger } from './inventory.service.js';
 
 const baseProductSchema = z.object({
@@ -147,8 +148,33 @@ export async function createProduct(payload, actor = null) {
         actor,
         session,
       });
+      await recordAudit({
+        module: 'Product',
+        recordType: 'Product',
+        recordId: created._id,
+        recordReference: created.reference,
+        action: 'Create',
+        fieldChanged: 'Product',
+        oldValue: '—',
+        newValue: `${created.name} (On Hand: ${initialOnHand})`,
+        actor,
+        session,
+      });
       return adjusted.product;
     }
+
+    await recordAudit({
+      module: 'Product',
+      recordType: 'Product',
+      recordId: created._id,
+      recordReference: created.reference,
+      action: 'Create',
+      fieldChanged: 'Product',
+      oldValue: '—',
+      newValue: created.name,
+      actor,
+      session,
+    });
 
     return created;
   });
@@ -162,15 +188,42 @@ export async function updateProduct(productId, payload, actor = null) {
 
     if (!product) throw new AppError('Product not found', 404);
 
-    if (payload.name !== undefined) product.name = payload.name;
+    const changes = [];
+    const track = (field, oldVal, newVal) => {
+      if (String(oldVal) !== String(newVal)) {
+        changes.push({
+          module: 'Product',
+          recordType: 'Product',
+          recordId: product._id,
+          recordReference: product.reference,
+          action: 'Update',
+          fieldChanged: field,
+          oldValue: oldVal,
+          newValue: newVal,
+          actor,
+        });
+      }
+    };
+
+    if (payload.name !== undefined) {
+      track('Product Name', product.name, payload.name);
+      product.name = payload.name;
+    }
     if (payload.unit !== undefined) product.unit = payload.unit;
     if (payload.category !== undefined) product.category = payload.category;
     if (payload.isRawMaterial !== undefined) product.isRawMaterial = payload.isRawMaterial;
-    if (payload.salesPrice !== undefined) product.salesPrice = payload.salesPrice;
-    if (payload.costPrice !== undefined) product.costPrice = payload.costPrice;
+    if (payload.salesPrice !== undefined) {
+      track('Sales Price', product.salesPrice, payload.salesPrice);
+      product.salesPrice = payload.salesPrice;
+    }
+    if (payload.costPrice !== undefined) {
+      track('Cost Price', product.costPrice, payload.costPrice);
+      product.costPrice = payload.costPrice;
+    }
     if (payload.imageDataUrl !== undefined) product.imageDataUrl = payload.imageDataUrl;
 
     if (payload.procureOnDemand !== undefined) {
+      track('Procure on Demand', product.procureOnDemand, payload.procureOnDemand);
       product.procureOnDemand = payload.procureOnDemand;
       if (!payload.procureOnDemand) {
         product.procurementMethod = null;
@@ -210,6 +263,7 @@ export async function updateProduct(productId, payload, actor = null) {
       }
       const delta = Number((targetOnHand - product.onHandQty).toFixed(4));
       if (delta !== 0) {
+        track('On Hand Qty', product.onHandQty, targetOnHand);
         const res = await adjustOnHand({
           productId: product._id,
           deltaQty: delta,
@@ -221,10 +275,12 @@ export async function updateProduct(productId, payload, actor = null) {
           actor,
           session,
         });
+        await recordAuditBatch(changes, session);
         return res.product;
       }
     }
 
+    await recordAuditBatch(changes, session);
     return product;
   });
 }
@@ -243,7 +299,7 @@ export async function manualStockAdjustment(productId, { deltaQty, note }, actor
       );
     }
 
-    return adjustOnHand({
+    const result = await adjustOnHand({
       productId,
       deltaQty,
       movementType: 'MANUAL_ADJUSTMENT',
@@ -254,10 +310,23 @@ export async function manualStockAdjustment(productId, { deltaQty, note }, actor
       actor,
       session,
     });
+    await recordAudit({
+      module: 'Product',
+      recordType: 'Product',
+      recordId: product._id,
+      recordReference: product.reference,
+      action: 'Update',
+      fieldChanged: 'On Hand Qty',
+      oldValue: product.onHandQty,
+      newValue: result.product.onHandQty,
+      actor,
+      session,
+    });
+    return result;
   });
 }
 
-export async function deleteProduct(productId) {
+export async function deleteProduct(productId, actor = null) {
   const product = await Product.findById(productId);
   if (!product) throw new AppError('Product not found', 404);
   if (product.reservedQty > 0) {
@@ -265,6 +334,17 @@ export async function deleteProduct(productId) {
   }
   product.isActive = false;
   await product.save();
+  await recordAudit({
+    module: 'Product',
+    recordType: 'Product',
+    recordId: product._id,
+    recordReference: product.reference,
+    action: 'Delete',
+    fieldChanged: 'Product',
+    oldValue: product.name,
+    newValue: 'Archived',
+    actor,
+  });
   return product;
 }
 

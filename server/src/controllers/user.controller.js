@@ -31,7 +31,7 @@ export async function getUserController(req, res, next) {
 
 export async function updateUserController(req, res, next) {
   try {
-    const user = await adminUpdateUser(req.params.id, req.body);
+    const user = await adminUpdateUser(req.params.id, req.body, req.user);
     res.json({ ok: true, user });
   } catch (error) {
     next(error);

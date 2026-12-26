@@ -8,6 +8,7 @@ import {
 } from '../constants/roles.js';
 import { User } from '../models/User.js';
 import { AppError } from '../middleware/error.middleware.js';
+import { recordAudit } from './audit.service.js';
 
 const actionSchema = z.object({
   view: z.boolean(),
@@ -71,12 +72,13 @@ export async function getUserById(userId) {
  * System Administrator updates a user's Position, roleType, and access rights.
  * Personal profile fields (Name, Address, Mobile, Email) remain read-only for Admin per mockup rules.
  */
-export async function adminUpdateUser(userId, payload) {
+export async function adminUpdateUser(userId, payload, actor = null) {
   const user = await User.findById(userId);
   if (!user) {
     throw new AppError('User not found', 404);
   }
 
+  const prevPosition = user.position;
   if (payload.position !== undefined) {
     user.position = payload.position;
     if (payload.applyPositionPreset) {
@@ -112,5 +114,16 @@ export async function adminUpdateUser(userId, payload) {
   }
 
   await user.save();
+  await recordAudit({
+    module: 'Users',
+    recordType: 'User',
+    recordId: user._id,
+    recordReference: user.loginId,
+    action: 'Update',
+    fieldChanged: payload.position !== undefined && payload.position !== prevPosition ? 'Position' : 'Access Rights',
+    oldValue: payload.position !== undefined && payload.position !== prevPosition ? prevPosition : 'Previous matrix',
+    newValue: payload.position !== undefined && payload.position !== prevPosition ? user.position : 'Updated permissions',
+    actor,
+  });
   return user.toSafeObject();
 }

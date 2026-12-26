@@ -4,6 +4,7 @@ import { Bom } from '../models/Bom.js';
 import { getNextSequence } from '../models/Counter.js';
 import { Product } from '../models/Product.js';
 import { WorkCenter } from '../models/WorkCenter.js';
+import { recordAudit } from './audit.service.js';
 
 const componentInputSchema = z.object({
   product: z.string().min(1, 'Component product is required'),
@@ -169,7 +170,7 @@ export async function getBomById(id) {
   return enrichBom(doc);
 }
 
-export async function createBom(payload) {
+export async function createBom(payload, actor = null) {
   const { finished, componentMap } = await validateBomReferences({
     finishedProductId: payload.finishedProduct,
     components: payload.components,
@@ -204,10 +205,22 @@ export async function createBom(payload) {
     operations: normalizedOperations,
   });
 
+  await recordAudit({
+    module: 'BoM',
+    recordType: 'BoM',
+    recordId: created._id,
+    recordReference: created.bomNumber,
+    action: 'Create',
+    fieldChanged: 'Bill of Materials',
+    oldValue: '—',
+    newValue: `${finished.name} (Qty: ${created.quantity})`,
+    actor,
+  });
+
   return getBomById(created._id);
 }
 
-export async function updateBom(id, payload) {
+export async function updateBom(id, payload, actor = null) {
   const existing = await Bom.findById(id);
   if (!existing || !existing.isActive) {
     throw new AppError('Bill of Materials not found', 404);
@@ -232,6 +245,7 @@ export async function updateBom(id, payload) {
     operations: nextOperations,
   });
 
+  const prevQty = existing.quantity;
   if (payload.reference !== undefined) existing.reference = payload.reference;
   if (payload.quantity !== undefined) existing.quantity = payload.quantity;
   existing.finishedProduct = finished._id;
@@ -258,13 +272,35 @@ export async function updateBom(id, payload) {
   }
 
   await existing.save();
+  await recordAudit({
+    module: 'BoM',
+    recordType: 'BoM',
+    recordId: existing._id,
+    recordReference: existing.bomNumber,
+    action: 'Update',
+    fieldChanged: payload.quantity !== undefined && payload.quantity !== prevQty ? 'Quantity' : 'Bill of Materials',
+    oldValue: payload.quantity !== undefined && payload.quantity !== prevQty ? prevQty : 'Previous definition',
+    newValue: payload.quantity !== undefined && payload.quantity !== prevQty ? existing.quantity : 'Updated components/operations',
+    actor,
+  });
   return getBomById(existing._id);
 }
 
-export async function deleteBom(id) {
+export async function deleteBom(id, actor = null) {
   const bom = await Bom.findById(id);
   if (!bom) throw new AppError('Bill of Materials not found', 404);
   bom.isActive = false;
   await bom.save();
+  await recordAudit({
+    module: 'BoM',
+    recordType: 'BoM',
+    recordId: bom._id,
+    recordReference: bom.bomNumber,
+    action: 'Delete',
+    fieldChanged: 'Bill of Materials',
+    oldValue: bom.bomNumber,
+    newValue: 'Archived',
+    actor,
+  });
   return bom;
 }

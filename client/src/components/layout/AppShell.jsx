@@ -26,7 +26,7 @@ const MASTER_MENU_ITEMS = [
   { label: 'Manufacturing Orders', to: '/manufacturing', icon: Factory, module: 'manufacturing' },
   { label: 'Bills of Materials', to: '/boms', icon: Layers, module: 'bom' },
   { label: 'Products', to: '/products', icon: Package, module: 'product' },
-  { label: 'Audit Logs', to: '/modules/audit-logs', icon: FileText, module: 'auditLogs' },
+  { label: 'Audit Logs', to: '/audit-logs', icon: FileText, module: 'auditLogs' },
 ];
 
 export function AppShell({ children }) {

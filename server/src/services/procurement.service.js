@@ -3,6 +3,7 @@ import { Bom } from '../models/Bom.js';
 import { getNextSequence } from '../models/Counter.js';
 import { ManufacturingOrder } from '../models/ManufacturingOrder.js';
 import { Vendor } from '../models/Vendor.js';
+import { recordAudit } from './audit.service.js';
 import { createPurchaseOrder } from './purchase.service.js';
 
 function scaleQty(value) {
@@ -161,6 +162,19 @@ export async function triggerMtoProcurement({
       ],
       session ? { session } : {}
     );
+
+    await recordAudit({
+      module: 'Manufacturing',
+      recordType: 'ManufacturingOrder',
+      recordId: mo._id,
+      recordReference: mo.moNumber,
+      action: 'Create',
+      fieldChanged: 'MTO Auto-MO',
+      oldValue: salesOrder.soNumber,
+      newValue: `${product.name} (Qty: ${qty})`,
+      actor,
+      session,
+    });
 
     return { type: 'ManufacturingOrder', order: mo };
   }

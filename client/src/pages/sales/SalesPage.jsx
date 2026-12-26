@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Factory,
   FileText,
+  GitBranch,
   LayoutGrid,
   List,
   PackageCheck,
@@ -20,6 +21,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { fetchSalesTraceabilityApi } from '../../api/audit.js';
 import { fetchStaffApi } from '../../api/auth.js';
 import { listProductsApi } from '../../api/products.js';
 import {
@@ -307,6 +309,7 @@ export function SalesPage() {
 
 function SalesOrderFormView({ initialSo, onBack, onOpenCustomers, onSaved }) {
   const { user, canAccessModule } = useAuth();
+  const navigate = useNavigate();
   const [so, setSo] = useState(initialSo || null);
   const status = so?.status || 'Draft';
   const isDraft = status === 'Draft';
@@ -341,6 +344,7 @@ function SalesOrderFormView({ initialSo, onBack, onOpenCustomers, onSaved }) {
   );
 
   const [deliverModalOpen, setDeliverModalOpen] = useState(false);
+  const [traceabilityOpen, setTraceabilityOpen] = useState(false);
   const [logsNotice, setLogsNotice] = useState(false);
   const [error, setError] = useState('');
   const [savedMsg, setSavedMsg] = useState('');
@@ -554,9 +558,25 @@ function SalesOrderFormView({ initialSo, onBack, onOpenCustomers, onSaved }) {
           >
             {status}
           </span>
+          {so?._id && (
+            <button
+              type="button"
+              onClick={() => setTraceabilityOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50/70 text-indigo-700 text-xs font-semibold hover:bg-indigo-100"
+            >
+              <GitBranch className="w-3.5 h-3.5" />
+              Traceability
+            </button>
+          )}
           <button
             type="button"
-            onClick={() => setLogsNotice((v) => !v)}
+            onClick={() => {
+              if (canAccessModule('auditLogs', 'view')) {
+                navigate(`/audit-logs?module=Sales${so?.soNumber ? `&search=${so.soNumber}` : ''}`);
+              } else {
+                setLogsNotice((v) => !v);
+              }
+            }}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-medium hover:bg-slate-50"
           >
             <FileText className="w-3.5 h-3.5" />
@@ -567,7 +587,7 @@ function SalesOrderFormView({ initialSo, onBack, onOpenCustomers, onSaved }) {
 
       {logsNotice && (
         <div className="rounded-lg bg-slate-50 border border-slate-200 px-4 py-2.5 text-xs text-slate-600">
-          Reservations (`SALES_RESERVE`), deliveries (`SALES_DELIVER`), and cancellations (`SALES_RELEASE`) write directly to Stock Ledger. Full Audit Logs viewer links in Module 7.
+          Your role does not have Audit Logs view access. Reservations & deliveries still update Stock Ledger automatically.
         </div>
       )}
 
@@ -866,6 +886,175 @@ function SalesOrderFormView({ initialSo, onBack, onOpenCustomers, onSaved }) {
           }}
         />
       )}
+
+      {traceabilityOpen && so?._id && (
+        <TraceabilityDrawer soId={so._id} onClose={() => setTraceabilityOpen(false)} />
+      )}
+    </div>
+  );
+}
+
+function TraceabilityDrawer({ soId, onClose }) {
+  const { data, isLoading } = useQuery({
+    queryKey: ['so-traceability', soId],
+    queryFn: () => fetchSalesTraceabilityApi(soId),
+  });
+
+  const trace = data?.traceability;
+
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end">
+      <div className="fixed inset-0 bg-slate-950/40" onClick={onClose} />
+      <div className="relative w-full max-w-2xl bg-white h-full shadow-2xl flex flex-col z-10">
+        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+          <div>
+            <div className="text-xs font-semibold text-indigo-600 uppercase">
+              Demand-to-Delivery Traceability
+            </div>
+            <h3 className="text-base font-bold text-slate-900">
+              {trace?.salesOrder?.soNumber || 'Sales Order'} Chain
+            </h3>
+          </div>
+          <button type="button" onClick={onClose} className="p-1.5 rounded-lg hover:bg-slate-100">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-5 space-y-5 text-xs">
+          {isLoading ? (
+            <div className="text-slate-500 text-center py-10">Building traceability tree...</div>
+          ) : !trace ? (
+            <div className="text-slate-500 text-center py-10">No traceability data found.</div>
+          ) : (
+            <>
+              {/* 1. Root Sales Order */}
+              <div className="rounded-xl border border-slate-200 p-4 bg-slate-50 space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono font-bold text-slate-900">
+                    {trace.salesOrder.soNumber}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-semibold">
+                    {trace.salesOrder.status}
+                  </span>
+                </div>
+                <div className="text-slate-600">
+                  Customer: <strong>{trace.salesOrder.customer?.name}</strong> • Total: ₹{' '}
+                  {Number(trace.salesOrder.totalAmount || 0).toFixed(2)}
+                </div>
+              </div>
+
+              {/* 2. Linked MOs & POs */}
+              {(trace.manufacturingOrders?.length > 0 || trace.purchaseOrders?.length > 0) && (
+                <div className="space-y-3 pl-4 border-l-2 border-indigo-200">
+                  {(trace.manufacturingOrders || []).map((mo) => (
+                    <div
+                      key={mo._id}
+                      className="rounded-xl border border-amber-200 bg-amber-50/40 p-3.5 space-y-2"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono font-bold text-slate-900">
+                          {mo.moNumber} — {mo.finishedProduct?.name} ({mo.quantity} {mo.unit})
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold">
+                          {mo.status}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(mo.workOrders || []).map((wo) => (
+                          <span
+                            key={wo._id}
+                            className={`px-2 py-0.5 rounded border text-[11px] ${
+                              wo.status === 'Done'
+                                ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                                : wo.status === 'In-Progress'
+                                  ? 'bg-amber-50 border-amber-200 text-amber-700'
+                                  : 'bg-white border-slate-200 text-slate-600'
+                            }`}
+                          >
+                            {wo.operationName}: {wo.status}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+
+                  {(trace.purchaseOrders || []).map((po) => (
+                    <div
+                      key={po._id}
+                      className="rounded-xl border border-blue-200 bg-blue-50/40 p-3.5"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono font-bold text-slate-900">
+                          {po.poNumber} — {po.vendor?.name}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-semibold">
+                          {po.status}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* 3. Stock Ledger Movements */}
+              <div className="space-y-2">
+                <div className="font-bold text-slate-800">
+                  Stock Ledger Movements ({trace.stockMovements?.length || 0})
+                </div>
+                {(trace.stockMovements || []).length === 0 ? (
+                  <div className="text-slate-400">No inventory movements recorded yet.</div>
+                ) : (
+                  <div className="space-y-1.5">
+                    {trace.stockMovements.map((m) => (
+                      <div
+                        key={m._id}
+                        className="rounded-lg border border-slate-200 px-3 py-2 flex items-center justify-between"
+                      >
+                        <div>
+                          <span className="font-semibold text-slate-800">{m.productName}</span>{' '}
+                          <span className="text-slate-500">({m.movementType})</span>
+                          <div className="text-[11px] text-slate-400">
+                            {m.referenceCode} • On Hand: {m.onHandBefore} → {m.onHandAfter}
+                          </div>
+                        </div>
+                        <span className="font-mono font-bold text-slate-800">
+                          {m.quantityDelta !== 0
+                            ? m.quantityDelta > 0
+                              ? `+${m.quantityDelta}`
+                              : m.quantityDelta
+                            : `Res ${m.reservedDelta > 0 ? `+${m.reservedDelta}` : m.reservedDelta}`}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* 4. Audit Trail */}
+              <div className="space-y-2">
+                <div className="font-bold text-slate-800">
+                  Audit Trail ({trace.auditTrail?.length || 0})
+                </div>
+                {(trace.auditTrail || []).map((a) => (
+                  <div
+                    key={a._id}
+                    className="rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 flex items-center justify-between"
+                  >
+                    <div>
+                      <span className="font-mono text-slate-700 mr-1.5">{a.recordReference}</span>
+                      <span className="font-semibold text-slate-800">{a.fieldChanged}:</span>{' '}
+                      <span className="text-slate-500">
+                        {a.oldValue} → {a.newValue}
+                      </span>
+                    </div>
+                    <span className="text-[11px] text-slate-400">{a.performedByName}</span>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

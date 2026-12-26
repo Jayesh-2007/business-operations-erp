@@ -42,7 +42,7 @@ export async function createPurchaseOrderController(req, res, next) {
 
 export async function updatePurchaseOrderController(req, res, next) {
   try {
-    const purchaseOrder = await updatePurchaseOrder(req.params.id, req.body);
+    const purchaseOrder = await updatePurchaseOrder(req.params.id, req.body, req.user);
     res.json({ ok: true, purchaseOrder });
   } catch (error) {
     next(error);
@@ -51,7 +51,7 @@ export async function updatePurchaseOrderController(req, res, next) {
 
 export async function confirmPurchaseOrderController(req, res, next) {
   try {
-    const purchaseOrder = await confirmPurchaseOrder(req.params.id);
+    const purchaseOrder = await confirmPurchaseOrder(req.params.id, req.user);
     res.json({ ok: true, purchaseOrder });
   } catch (error) {
     next(error);
@@ -69,7 +69,7 @@ export async function receivePurchaseOrderController(req, res, next) {
 
 export async function cancelPurchaseOrderController(req, res, next) {
   try {
-    const purchaseOrder = await cancelPurchaseOrder(req.params.id);
+    const purchaseOrder = await cancelPurchaseOrder(req.params.id, req.user);
     res.json({ ok: true, purchaseOrder });
   } catch (error) {
     next(error);

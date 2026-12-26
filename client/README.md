@@ -23,7 +23,8 @@ client/
     │   ├── boms.js           # BoM & Work Center CRUD API helpers
     │   ├── purchases.js      # Vendor & Purchase Order workflow API helpers
     │   ├── sales.js          # Customer, Sales Order, Impact Preview & Delivery helpers
-    │   └── manufacturing.js  # Manufacturing Order & Work Order execution helpers
+    │   ├── manufacturing.js  # Manufacturing Order & Work Order execution helpers
+    │   └── audit.js          # Audit Logs query & SO Traceability API helpers
     ├── context/
     │   └── AuthContext.jsx   # Session state, JWT persistence & canAccessModule() helper
     ├── components/
@@ -42,9 +43,11 @@ client/
         ├── purchases/
         │   └── PurchasesPage.jsx   # PO List/Kanban, PO Form, Receive Goods Modal & Vendors Drawer
         ├── sales/
-        │   └── SalesPage.jsx       # SO List/Kanban, SO Form, MTO Impact Preview, Deliver Modal & Customers Drawer
-        └── manufacturing/
-            └── ManufacturingPage.jsx # MO List/Kanban, Form (Components/Work Orders) & Shop-Floor Kiosk
+        │   └── SalesPage.jsx       # SO List/Kanban, SO Form, MTO Impact Preview, Traceability & Deliver Modal
+        ├── manufacturing/
+        │   └── ManufacturingPage.jsx # MO List/Kanban, Form (Components/Work Orders) & Shop-Floor Kiosk
+        └── audit/
+            └── AuditLogsPage.jsx     # KPI Cards, Filter Bar & 9-Column Audit Trail Table
 ```
 
 ---
@@ -71,7 +74,8 @@ client/
 | `/purchases` | `ProtectedRoute` | Purchase Orders List/Kanban View, PO Form, Receive Modal & Vendors Drawer |
 | `/sales` | `ProtectedRoute` | Sales Orders List/Kanban View, SO Form, MTO Impact Preview, Deliver Modal & Customers Drawer |
 | `/manufacturing` | `ProtectedRoute` | Manufacturing Orders List/Kanban, MO Form (Components/Work Orders) & Shop-Floor Kiosk |
-| `/modules/:slug` | `ProtectedRoute` | Placeholder route for upcoming Module 7 |
+| `/audit-logs` | `ProtectedRoute` | Audit Logs KPI Cards, Filters (`Date Range`, `User`, `Module`, `Actions`) & 9-column table |
+| `/modules/:slug` | `ProtectedRoute` | Fallback placeholder route |
 
 ---
 

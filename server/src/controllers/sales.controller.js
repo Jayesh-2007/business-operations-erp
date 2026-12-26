@@ -4,6 +4,7 @@ import {
   createSalesOrder,
   deliverSalesOrder,
   getSalesOrderById,
+  getSalesOrderTraceability,
   listSalesOrders,
   previewSalesOrderImpact,
   updateSalesOrder,
@@ -43,8 +44,17 @@ export async function createSalesOrderController(req, res, next) {
 
 export async function updateSalesOrderController(req, res, next) {
   try {
-    const salesOrder = await updateSalesOrder(req.params.id, req.body);
+    const salesOrder = await updateSalesOrder(req.params.id, req.body, req.user);
     res.json({ ok: true, salesOrder });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function traceabilityController(req, res, next) {
+  try {
+    const traceability = await getSalesOrderTraceability(req.params.id);
+    res.json({ ok: true, traceability });
   } catch (error) {
     next(error);
   }

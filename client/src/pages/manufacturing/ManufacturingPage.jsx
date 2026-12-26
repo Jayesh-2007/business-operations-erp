@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
@@ -446,6 +447,7 @@ function ShopFloorKioskView({ orders, onRefresh, onOpenOrder }) {
 
 function ManufacturingFormView({ initialMo, onBack, onSaved }) {
   const { user, canAccessModule } = useAuth();
+  const navigate = useNavigate();
   const [mo, setMo] = useState(initialMo || null);
   const status = mo?.status || 'Draft';
   const isDraft = status === 'Draft';
@@ -759,7 +761,13 @@ function ManufacturingFormView({ initialMo, onBack, onSaved }) {
           </span>
           <button
             type="button"
-            onClick={() => setLogsNotice((v) => !v)}
+            onClick={() => {
+              if (canAccessModule('auditLogs', 'view')) {
+                navigate(`/audit-logs?module=Manufacturing${mo?.moNumber ? `&search=${mo.moNumber}` : ''}`);
+              } else {
+                setLogsNotice((v) => !v);
+              }
+            }}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-medium hover:bg-slate-50"
           >
             <FileText className="w-3.5 h-3.5" />
@@ -770,7 +778,7 @@ function ManufacturingFormView({ initialMo, onBack, onSaved }) {
 
       {logsNotice && (
         <div className="rounded-lg bg-slate-50 border border-slate-200 px-4 py-2.5 text-xs text-slate-600">
-          Confirming logs component reservations (`MO_RESERVE`). Producing logs component consumption (`MO_CONSUME`) and finished goods output (`MO_PRODUCE`) in Stock Ledger.
+          Your role does not have Audit Logs view access. Confirming & producing still update Stock Ledger automatically.
         </div>
       )}
 

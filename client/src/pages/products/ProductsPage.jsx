@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
@@ -834,13 +835,23 @@ function StockLedgerDrawer({ product, onClose, onAdjusted }) {
               Stock Ledger — {product.name}
             </h3>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            {canAccessModule('auditLogs', 'view') && (
+              <Link
+                to={`/audit-logs?module=Product&search=${product.reference}`}
+                className="text-xs font-medium text-blue-600 hover:underline mr-2"
+              >
+                Audit Logs →
+              </Link>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         {canAccessModule('product', 'edit') && (

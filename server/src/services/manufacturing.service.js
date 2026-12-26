@@ -6,6 +6,7 @@ import { getNextSequence } from '../models/Counter.js';
 import { ManufacturingOrder } from '../models/ManufacturingOrder.js';
 import { Product } from '../models/Product.js';
 import { WorkCenter } from '../models/WorkCenter.js';
+import { recordAudit } from './audit.service.js';
 import {
   adjustOnHand,
   consumeStock,
@@ -241,6 +242,18 @@ export async function createManufacturingOrder(payload, actor = null) {
     workOrders,
   });
 
+  await recordAudit({
+    module: 'Manufacturing',
+    recordType: 'ManufacturingOrder',
+    recordId: created._id,
+    recordReference: created.moNumber,
+    action: 'Create',
+    fieldChanged: 'Manufacturing Order',
+    oldValue: '—',
+    newValue: `${finished.name} (Qty: ${created.quantity})`,
+    actor,
+  });
+
   return getManufacturingOrderById(created._id);
 }
 
@@ -364,6 +377,18 @@ export async function confirmManufacturingOrder(id, actor = null) {
 
     mo.status = 'Confirmed';
     await mo.save(session ? { session } : {});
+    await recordAudit({
+      module: 'Manufacturing',
+      recordType: 'ManufacturingOrder',
+      recordId: mo._id,
+      recordReference: mo.moNumber,
+      action: 'Update',
+      fieldChanged: 'Status',
+      oldValue: 'Draft',
+      newValue: 'Confirmed',
+      actor,
+      session,
+    });
     return mo._id;
   });
 
@@ -436,10 +461,22 @@ export async function completeWorkOrder(moId, woId, payload = {}, actor = null) 
     wo.realDurationMinutes = wo.expectedDurationMinutes;
   }
 
+  const prevStatus = mo.status;
   const allDone = mo.workOrders.every((item) => item.status === 'Done');
   mo.status = allDone ? 'To Close' : 'In-Progress';
 
   await mo.save();
+  await recordAudit({
+    module: 'Manufacturing',
+    recordType: 'ManufacturingOrder',
+    recordId: mo._id,
+    recordReference: mo.moNumber,
+    action: 'Update',
+    fieldChanged: `Work Order: ${wo.operationName}`,
+    oldValue: prevStatus,
+    newValue: `Done (${wo.realDurationMinutes}m)`,
+    actor,
+  });
   return getManufacturingOrderById(mo._id);
 }
 
@@ -526,10 +563,23 @@ export async function produceManufacturingOrder(id, payload = {}, actor = null) 
       }
     }
 
+    const prevStatus = mo.status;
     mo.finishedQuantity = producedQty;
     mo.status = 'Done';
 
     await mo.save(session ? { session } : {});
+    await recordAudit({
+      module: 'Manufacturing',
+      recordType: 'ManufacturingOrder',
+      recordId: mo._id,
+      recordReference: mo.moNumber,
+      action: 'Update',
+      fieldChanged: 'Manufacturing Completion',
+      oldValue: prevStatus,
+      newValue: `Done (+${producedQty} units)`,
+      actor,
+      session,
+    });
     return mo._id;
   });
 
@@ -564,8 +614,21 @@ export async function cancelManufacturingOrder(id, actor = null) {
       }
     }
 
+    const prevStatus = mo.status;
     mo.status = 'Cancelled';
     await mo.save(session ? { session } : {});
+    await recordAudit({
+      module: 'Manufacturing',
+      recordType: 'ManufacturingOrder',
+      recordId: mo._id,
+      recordReference: mo.moNumber,
+      action: 'Update',
+      fieldChanged: 'Status',
+      oldValue: prevStatus,
+      newValue: 'Cancelled',
+      actor,
+      session,
+    });
     return mo._id;
   });
 
