@@ -2,9 +2,14 @@ import { z } from 'zod';
 import { runInTransaction } from '../config/db.js';
 import { AppError } from '../middleware/error.middleware.js';
 import { getNextSequence } from '../models/Counter.js';
+import { AuditLog } from '../models/AuditLog.js';
 import { Customer } from '../models/Customer.js';
+import { ManufacturingOrder } from '../models/ManufacturingOrder.js';
 import { Product } from '../models/Product.js';
+import { PurchaseOrder } from '../models/PurchaseOrder.js';
 import { SalesOrder } from '../models/SalesOrder.js';
+import { StockLedger } from '../models/StockLedger.js';
+import { recordAudit } from './audit.service.js';
 import {
   consumeStock,
   releaseReservation,
@@ -174,10 +179,22 @@ export async function createSalesOrder(payload, actor = null) {
     notes: payload.notes || '',
   });
 
+  await recordAudit({
+    module: 'Sales',
+    recordType: 'SalesOrder',
+    recordId: created._id,
+    recordReference: created.soNumber,
+    action: 'Create',
+    fieldChanged: 'Sales Order',
+    oldValue: '—',
+    newValue: `${customer.name} (Total: ₹${totalAmount})`,
+    actor,
+  });
+
   return getSalesOrderById(created._id);
 }
 
-export async function updateSalesOrder(id, payload) {
+export async function updateSalesOrder(id, payload, actor = null) {
   const so = await SalesOrder.findById(id);
   if (!so) throw new AppError('Sales Order not found', 404);
   if (so.status !== 'Draft') {
@@ -202,10 +219,23 @@ export async function updateSalesOrder(id, payload) {
     so.items = await normalizeSoItems(payload.items);
   }
 
+  const prevTotal = so.totalAmount;
   const { totalAmount, deliveredAmount } = computeTotals(so.items);
   so.totalAmount = totalAmount;
   so.deliveredAmount = deliveredAmount;
   await so.save();
+
+  await recordAudit({
+    module: 'Sales',
+    recordType: 'SalesOrder',
+    recordId: so._id,
+    recordReference: so.soNumber,
+    action: 'Update',
+    fieldChanged: prevTotal !== totalAmount ? 'Order Total' : 'Sales Order',
+    oldValue: prevTotal !== totalAmount ? prevTotal : 'Draft',
+    newValue: prevTotal !== totalAmount ? totalAmount : 'Updated lines',
+    actor,
+  });
 
   return getSalesOrderById(so._id);
 }
@@ -337,6 +367,18 @@ export async function confirmSalesOrder(id, actor = null) {
     so.status = 'Confirmed';
 
     await so.save(session ? { session } : {});
+    await recordAudit({
+      module: 'Sales',
+      recordType: 'SalesOrder',
+      recordId: so._id,
+      recordReference: so.soNumber,
+      action: 'Update',
+      fieldChanged: 'Status',
+      oldValue: 'Draft',
+      newValue: 'Confirmed',
+      actor,
+      session,
+    });
     return so._id;
   });
 
@@ -405,6 +447,7 @@ export async function deliverSalesOrder(id, payload, actor = null) {
       throw new AppError('Enter a positive quantity to deliver', 400);
     }
 
+    const prevStatus = so.status;
     const allDelivered = so.items.every((item) => item.deliveredQty >= item.orderedQty);
     so.status = allDelivered ? 'Fully Delivered' : 'Partially Delivered';
 
@@ -413,6 +456,18 @@ export async function deliverSalesOrder(id, payload, actor = null) {
     so.deliveredAmount = deliveredAmount;
 
     await so.save(session ? { session } : {});
+    await recordAudit({
+      module: 'Sales',
+      recordType: 'SalesOrder',
+      recordId: so._id,
+      recordReference: so.soNumber,
+      action: 'Update',
+      fieldChanged: 'Delivery / Status',
+      oldValue: prevStatus,
+      newValue: so.status,
+      actor,
+      session,
+    });
     return so._id;
   });
 
@@ -455,10 +510,61 @@ export async function cancelSalesOrder(id, actor = null) {
       }
     }
 
+    const prevStatus = so.status;
     so.status = 'Cancelled';
     await so.save(session ? { session } : {});
+    await recordAudit({
+      module: 'Sales',
+      recordType: 'SalesOrder',
+      recordId: so._id,
+      recordReference: so.soNumber,
+      action: 'Update',
+      fieldChanged: 'Status',
+      oldValue: prevStatus,
+      newValue: 'Cancelled',
+      actor,
+      session,
+    });
     return so._id;
   });
 
   return getSalesOrderById(cancelledId);
+}
+
+/**
+ * Full Demand-to-Delivery Traceability Tree for a Sales Order:
+ * SO -> Linked Manufacturing Orders (with Work Orders) / Purchase Orders -> StockLedger -> AuditLog.
+ */
+export async function getSalesOrderTraceability(id) {
+  const so = await getSalesOrderById(id);
+  const poIds = (so.linkedPurchaseOrders || []).map((p) => p._id);
+  const moIds = (so.linkedManufacturingOrders || []).map((m) => m._id);
+
+  const [manufacturingOrders, purchaseOrders, stockMovements, auditTrail] =
+    await Promise.all([
+      moIds.length
+        ? ManufacturingOrder.find({ _id: { $in: moIds } })
+            .populate('finishedProduct', 'reference name unit')
+            .populate('workOrders.workCenter', 'name')
+        : [],
+      poIds.length
+        ? PurchaseOrder.find({ _id: { $in: poIds } })
+            .populate('vendor', 'name code')
+            .populate('items.product', 'reference name unit')
+        : [],
+      StockLedger.find({
+        referenceId: { $in: [so._id, ...poIds, ...moIds] },
+      }).sort({ createdAt: 1 }),
+      AuditLog.find({
+        recordId: { $in: [so._id, ...poIds, ...moIds] },
+      }).sort({ createdAt: 1 }),
+    ]);
+
+  return {
+    salesOrder: so,
+    manufacturingOrders,
+    purchaseOrders,
+    stockMovements,
+    auditTrail,
+  };
 }

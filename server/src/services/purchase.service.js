@@ -5,6 +5,7 @@ import { getNextSequence } from '../models/Counter.js';
 import { Product } from '../models/Product.js';
 import { PurchaseOrder } from '../models/PurchaseOrder.js';
 import { Vendor } from '../models/Vendor.js';
+import { recordAudit } from './audit.service.js';
 import { adjustOnHand } from './inventory.service.js';
 
 const poLineInputSchema = z.object({
@@ -155,11 +156,37 @@ export async function createPurchaseOrder(payload, actor = null, options = {}) {
     session ? { session } : {}
   );
 
-  if (session) return created;
+  if (session) {
+    await recordAudit({
+      module: 'Purchase',
+      recordType: 'PurchaseOrder',
+      recordId: created._id,
+      recordReference: created.poNumber,
+      action: 'Create',
+      fieldChanged: 'Purchase Order',
+      oldValue: '—',
+      newValue: `${vendor.name} (${items.length} line(s))`,
+      actor,
+      session,
+    });
+    return created;
+  }
+
+  await recordAudit({
+    module: 'Purchase',
+    recordType: 'PurchaseOrder',
+    recordId: created._id,
+    recordReference: created.poNumber,
+    action: 'Create',
+    fieldChanged: 'Purchase Order',
+    oldValue: '—',
+    newValue: `${vendor.name} (${items.length} line(s))`,
+    actor,
+  });
   return getPurchaseOrderById(created._id);
 }
 
-export async function updatePurchaseOrder(id, payload) {
+export async function updatePurchaseOrder(id, payload, actor = null) {
   const po = await PurchaseOrder.findById(id);
   if (!po) throw new AppError('Purchase Order not found', 404);
   if (po.status !== 'Draft') {
@@ -184,15 +211,28 @@ export async function updatePurchaseOrder(id, payload) {
     po.items = await normalizePoItems(payload.items);
   }
 
+  const prevTotal = po.totalAmount;
   const { totalAmount, receivedAmount } = computeTotals(po.items);
   po.totalAmount = totalAmount;
   po.receivedAmount = receivedAmount;
   await po.save();
 
+  await recordAudit({
+    module: 'Purchase',
+    recordType: 'PurchaseOrder',
+    recordId: po._id,
+    recordReference: po.poNumber,
+    action: 'Update',
+    fieldChanged: prevTotal !== totalAmount ? 'Order Total' : 'Purchase Order',
+    oldValue: prevTotal !== totalAmount ? prevTotal : 'Draft',
+    newValue: prevTotal !== totalAmount ? totalAmount : 'Updated lines',
+    actor,
+  });
+
   return getPurchaseOrderById(po._id);
 }
 
-export async function confirmPurchaseOrder(id) {
+export async function confirmPurchaseOrder(id, actor = null) {
   const po = await PurchaseOrder.findById(id);
   if (!po) throw new AppError('Purchase Order not found', 404);
   if (po.status !== 'Draft') {
@@ -201,6 +241,17 @@ export async function confirmPurchaseOrder(id) {
 
   po.status = 'Confirmed';
   await po.save();
+  await recordAudit({
+    module: 'Purchase',
+    recordType: 'PurchaseOrder',
+    recordId: po._id,
+    recordReference: po.poNumber,
+    action: 'Update',
+    fieldChanged: 'Status',
+    oldValue: 'Draft',
+    newValue: 'Confirmed',
+    actor,
+  });
   return getPurchaseOrderById(po._id);
 }
 
@@ -259,6 +310,7 @@ export async function receivePurchaseOrder(id, payload, actor = null) {
       throw new AppError('Enter a positive quantity to receive', 400);
     }
 
+    const prevStatus = po.status;
     const allReceived = po.items.every((item) => item.receivedQty >= item.orderedQty);
     po.status = allReceived ? 'Fully Received' : 'Partially Received';
 
@@ -267,19 +319,43 @@ export async function receivePurchaseOrder(id, payload, actor = null) {
     po.receivedAmount = receivedAmount;
 
     await po.save(session ? { session } : {});
+    await recordAudit({
+      module: 'Purchase',
+      recordType: 'PurchaseOrder',
+      recordId: po._id,
+      recordReference: po.poNumber,
+      action: 'Update',
+      fieldChanged: 'Status',
+      oldValue: prevStatus,
+      newValue: po.status,
+      actor,
+      session,
+    });
     return po._id;
   });
 
   return getPurchaseOrderById(updatedId);
 }
 
-export async function cancelPurchaseOrder(id) {
+export async function cancelPurchaseOrder(id, actor = null) {
   const po = await PurchaseOrder.findById(id);
   if (!po) throw new AppError('Purchase Order not found', 404);
   if (!['Draft', 'Confirmed'].includes(po.status)) {
     throw new AppError(`Cannot cancel Purchase Order in "${po.status}" status`, 400);
   }
+  const prevStatus = po.status;
   po.status = 'Cancelled';
   await po.save();
+  await recordAudit({
+    module: 'Purchase',
+    recordType: 'PurchaseOrder',
+    recordId: po._id,
+    recordReference: po.poNumber,
+    action: 'Update',
+    fieldChanged: 'Status',
+    oldValue: prevStatus,
+    newValue: 'Cancelled',
+    actor,
+  });
   return getPurchaseOrderById(po._id);
 }

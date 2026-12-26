@@ -78,8 +78,8 @@ npm run build   # Builds production bundle in client/dist/
 | **Module 4** | Completed | Purchase Orders & Vendor Receiving |
 | **Module 5** | Completed | Sales Orders & Automated Procurement Engine (MTS / MTO) |
 | **Module 6** | Completed | Manufacturing Orders (MO) & Shop-Floor Work Orders |
-| **Module 7** | Next | Audit Logs & Demand-to-Delivery Traceability |
-| **Module 8** | Planned | Real-Time Operational Dashboard & Seed Data |
+| **Module 7** | Completed | Audit Logs & Demand-to-Delivery Traceability |
+| **Module 8** | Next | Real-Time Operational Dashboard & Seed Data |
 
 ---
 

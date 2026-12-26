@@ -7,6 +7,7 @@ import {
   getSalesOrderController,
   listSalesOrdersController,
   previewImpactController,
+  traceabilityController,
   updateSalesOrderController,
 } from '../controllers/sales.controller.js';
 import { requireAuth } from '../middleware/auth.middleware.js';
@@ -25,6 +26,7 @@ router.use(requireAuth);
 router.get('/', requireModuleAccess('sales', 'view'), listSalesOrdersController);
 router.get('/:id', requireModuleAccess('sales', 'view'), getSalesOrderController);
 router.get('/:id/preview-impact', requireModuleAccess('sales', 'view'), previewImpactController);
+router.get('/:id/traceability', requireModuleAccess('sales', 'view'), traceabilityController);
 router.post(
   '/',
   requireModuleAccess('sales', 'create'),

@@ -29,7 +29,7 @@ export async function getBomController(req, res, next) {
 
 export async function createBomController(req, res, next) {
   try {
-    const bom = await createBom(req.body);
+    const bom = await createBom(req.body, req.user);
     res.status(201).json({ ok: true, bom });
   } catch (error) {
     next(error);
@@ -38,7 +38,7 @@ export async function createBomController(req, res, next) {
 
 export async function updateBomController(req, res, next) {
   try {
-    const bom = await updateBom(req.params.id, req.body);
+    const bom = await updateBom(req.params.id, req.body, req.user);
     res.json({ ok: true, bom });
   } catch (error) {
     next(error);
@@ -47,7 +47,7 @@ export async function updateBomController(req, res, next) {
 
 export async function deleteBomController(req, res, next) {
   try {
-    const bom = await deleteBom(req.params.id);
+    const bom = await deleteBom(req.params.id, req.user);
     res.json({ ok: true, bom });
   } catch (error) {
     next(error);

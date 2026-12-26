@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
@@ -190,6 +191,7 @@ export function BomsPage() {
 
 function BomFormView({ initialBom, onBack, onOpenWorkCenters, onSaved }) {
   const { canAccessModule } = useAuth();
+  const navigate = useNavigate();
   const isNew = !initialBom?._id;
   const canSave = isNew
     ? canAccessModule('bom', 'create')
@@ -397,7 +399,13 @@ function BomFormView({ initialBom, onBack, onOpenWorkCenters, onSaved }) {
           )}
           <button
             type="button"
-            onClick={() => setLogsNotice((v) => !v)}
+            onClick={() => {
+              if (canAccessModule('auditLogs', 'view')) {
+                navigate(`/audit-logs?module=BoM${bom?.bomNumber ? `&search=${bom.bomNumber}` : ''}`);
+              } else {
+                setLogsNotice((v) => !v);
+              }
+            }}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-medium hover:bg-slate-50"
           >
             <FileText className="w-3.5 h-3.5" />
@@ -408,7 +416,7 @@ function BomFormView({ initialBom, onBack, onOpenWorkCenters, onSaved }) {
 
       {logsNotice && (
         <div className="rounded-lg bg-slate-50 border border-slate-200 px-4 py-2.5 text-xs text-slate-600">
-          BoM change history will automatically link to the global Audit Logs viewer (filter: <strong>BoM</strong>) in Module 7.
+          Your role does not have Audit Logs access. Ask a System Administrator to grant <strong>Audit Logs</strong> view access.
         </div>
       )}
 

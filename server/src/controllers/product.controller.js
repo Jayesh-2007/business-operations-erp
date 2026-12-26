@@ -59,7 +59,7 @@ export async function adjustProductStockController(req, res, next) {
 
 export async function deleteProductController(req, res, next) {
   try {
-    const product = await deleteProduct(req.params.id);
+    const product = await deleteProduct(req.params.id, req.user);
     res.json({ ok: true, product });
   } catch (error) {
     next(error);

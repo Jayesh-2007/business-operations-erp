@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
@@ -306,6 +307,7 @@ export function PurchasesPage() {
 
 function PurchaseOrderFormView({ initialPo, onBack, onOpenVendors, onSaved }) {
   const { user, canAccessModule } = useAuth();
+  const navigate = useNavigate();
   const [po, setPo] = useState(initialPo || null);
   const status = po?.status || 'Draft';
   const isDraft = status === 'Draft';
@@ -529,7 +531,13 @@ function PurchaseOrderFormView({ initialPo, onBack, onOpenVendors, onSaved }) {
           </span>
           <button
             type="button"
-            onClick={() => setLogsNotice((v) => !v)}
+            onClick={() => {
+              if (canAccessModule('auditLogs', 'view')) {
+                navigate(`/audit-logs?module=Purchase${po?.poNumber ? `&search=${po.poNumber}` : ''}`);
+              } else {
+                setLogsNotice((v) => !v);
+              }
+            }}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-medium hover:bg-slate-50"
           >
             <FileText className="w-3.5 h-3.5" />
@@ -540,7 +548,7 @@ function PurchaseOrderFormView({ initialPo, onBack, onOpenVendors, onSaved }) {
 
       {logsNotice && (
         <div className="rounded-lg bg-slate-50 border border-slate-200 px-4 py-2.5 text-xs text-slate-600">
-          Every receipt updates Product On-Hand & Stock Ledger (`PURCHASE_RECEIVE`). Full audit log filter links in Module 7.
+          Your role does not have Audit Logs access. Every receipt still updates Stock Ledger automatically.
         </div>
       )}
 
