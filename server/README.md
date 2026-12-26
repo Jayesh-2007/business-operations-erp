@@ -49,7 +49,8 @@ server/
 │   │   ├── procurement.service.js   # MTO shortage engine spawning PO / MO with scaled BoM
 │   │   ├── sales.service.js         # SO workflow, impact preview, traceability, reserve, deliver
 │   │   ├── manufacturing.service.js # MO workflow, Work Orders execution, consume & produce
-│   │   └── audit.service.js         # Audit log writer + KPI & filterable query engine
+│   │   ├── audit.service.js         # Audit log writer + KPI & filterable query engine
+│   │   └── dashboard.service.js     # Real-time KPIs, All/My breakdowns, Risk Radar & Search
 │   ├── controllers/
 │   │   ├── auth.controller.js
 │   │   ├── user.controller.js
@@ -61,7 +62,8 @@ server/
 │   │   ├── customer.controller.js
 │   │   ├── sales.controller.js
 │   │   ├── manufacturing.controller.js
-│   │   └── audit.controller.js
+│   │   ├── audit.controller.js
+│   │   └── dashboard.controller.js
 │   ├── routes/
 │   │   ├── health.routes.js        # GET /api/v1/health
 │   │   ├── auth.routes.js          # /api/v1/auth/*
@@ -74,14 +76,16 @@ server/
 │   │   ├── customer.routes.js      # /api/v1/customers/*
 │   │   ├── sales.routes.js         # /api/v1/sales-orders/*
 │   │   ├── manufacturing.routes.js # /api/v1/manufacturing-orders/*
-│   │   └── audit.routes.js         # /api/v1/audit-logs/*
+│   │   ├── audit.routes.js         # /api/v1/audit-logs/*
+│   │   └── dashboard.routes.js     # /api/v1/dashboard/*
 │   └── seed/
 │       ├── seedUsers.js         # Seeds sysadmin + sample Sales/Purchase/Manufacturing users
 │       ├── seedProducts.js      # Seeds Shiv Furniture Works finished goods & raw materials
 │       ├── seedBoms.js          # Seeds Work Centers & Wooden Table / Dining Table BoMs
 │       ├── seedPurchases.js     # Seeds Plastofact IN, ORM Metals & sample Purchase Orders
 │       ├── seedSales.js         # Seeds Suzuki India, MRF Ltd. & sample MTS/MTO Sales Orders
-│       └── seedManufacturing.js # Seeds sample Manufacturing Orders
+│       ├── seedManufacturing.js # Seeds sample Manufacturing Orders
+│       └── seedAll.js           # Unified master seed script
 └── tests/
     ├── health.test.js              # Health & 404 tests
     ├── auth-rbac.test.js           # Signup, login, profile immutability & RBAC matrix tests
@@ -90,7 +94,8 @@ server/
     ├── purchases.test.js           # Vendor CRUD, PO state machine, partial/full receive & RBAC tests
     ├── sales-procurement.test.js   # MTS vs MTO (PO/MO auto-creation), impact preview, deliver & cancel
     ├── manufacturing.test.js       # MO BoM scaling, Work Order execution, consume/produce & RBAC tests
-    └── audit-traceability.test.js  # AuditLog KPIs/filters, field diffs & SO traceability tree tests
+    ├── audit-traceability.test.js  # AuditLog KPIs/filters, field diffs & SO traceability tree tests
+    └── dashboard.test.js           # Real-time KPIs, All/My counts, Risk Radar & Ctrl+K RBAC search
 ```
 
 ---
@@ -226,6 +231,13 @@ Base URL: `/api/v1`
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/v1/audit-logs` | `auditLogs:view` | Filterable, paginated audit trail + KPI counts (`?fromDate=&toDate=&userId=&module=&action=&search=&page=`) |
 
+### Real-Time Dashboard & Global Search (Module 8)
+
+| Method | Endpoint | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/dashboard/summary` | Bearer JWT | Real-time KPIs, RBAC-filtered `All`/`My` order breakdowns, Risk Radar & low-stock alerts |
+| `GET` | `/api/v1/dashboard/search` | Bearer JWT | RBAC-filtered global search (`?q=`) powering the `Ctrl+K` Command Palette |
+
 ---
 
 ## Scripts & Testing
@@ -233,11 +245,6 @@ Base URL: `/api/v1`
 ```bash
 npm --prefix server run dev                 # Start server with Node --watch
 npm --prefix server start                   # Start server in production mode
-npm --prefix server run seed:users          # Seed System Admin & demo users
-npm --prefix server run seed:products       # Seed Shiv Furniture Works products
-npm --prefix server run seed:boms           # Seed Work Centers & sample furniture BoMs
-npm --prefix server run seed:purchases      # Seed Vendors & sample Purchase Orders
-npm --prefix server run seed:sales          # Seed Customers & sample MTS/MTO Sales Orders
-npm --prefix server run seed:manufacturing  # Seed sample Manufacturing Orders
+npm --prefix server run seed:all            # Seed complete Shiv Furniture Works dataset
 npm --prefix server test                    # Run Vitest + Supertest suite
 ```

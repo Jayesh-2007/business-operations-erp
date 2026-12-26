@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
@@ -51,19 +51,27 @@ function isLatePo(po) {
 export function PurchasesPage() {
   const { canAccessModule } = useAuth();
   const queryClient = useQueryClient();
+  const [searchParams] = useSearchParams();
 
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
+  const [search, setSearch] = useState(() => searchParams.get('search') || '');
+  const [statusFilter, setStatusFilter] = useState(() => searchParams.get('status') || '');
+  const [mineOnly, setMineOnly] = useState(() => searchParams.get('mine') === 'true');
   const [viewMode, setViewMode] = useState('list');
   const [selectedIds, setSelectedIds] = useState([]);
   const [editingPo, setEditingPo] = useState(null);
   const [vendorsOpen, setVendorsOpen] = useState(false);
 
+  useEffect(() => {
+    setSearch(searchParams.get('search') || '');
+    setStatusFilter(searchParams.get('status') || '');
+    setMineOnly(searchParams.get('mine') === 'true');
+  }, [searchParams]);
+
   const canCreate = canAccessModule('purchase', 'create');
 
   const { data, isLoading } = useQuery({
-    queryKey: ['purchase-orders', search, statusFilter],
-    queryFn: () => listPurchaseOrdersApi({ search, status: statusFilter }),
+    queryKey: ['purchase-orders', search, statusFilter, mineOnly],
+    queryFn: () => listPurchaseOrdersApi({ search, status: statusFilter, mine: mineOnly }),
   });
 
   const orders = data?.purchaseOrders || [];

@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
@@ -57,19 +57,27 @@ function isLateSo(so) {
 export function SalesPage() {
   const { canAccessModule } = useAuth();
   const queryClient = useQueryClient();
+  const [searchParams] = useSearchParams();
 
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
+  const [search, setSearch] = useState(() => searchParams.get('search') || '');
+  const [statusFilter, setStatusFilter] = useState(() => searchParams.get('status') || '');
+  const [mineOnly, setMineOnly] = useState(() => searchParams.get('mine') === 'true');
   const [viewMode, setViewMode] = useState('list');
   const [selectedIds, setSelectedIds] = useState([]);
   const [editingSo, setEditingSo] = useState(null);
   const [customersOpen, setCustomersOpen] = useState(false);
 
+  useEffect(() => {
+    setSearch(searchParams.get('search') || '');
+    setStatusFilter(searchParams.get('status') || '');
+    setMineOnly(searchParams.get('mine') === 'true');
+  }, [searchParams]);
+
   const canCreate = canAccessModule('sales', 'create');
 
   const { data, isLoading } = useQuery({
-    queryKey: ['sales-orders', search, statusFilter],
-    queryFn: () => listSalesOrdersApi({ search, status: statusFilter }),
+    queryKey: ['sales-orders', search, statusFilter, mineOnly],
+    queryFn: () => listSalesOrdersApi({ search, status: statusFilter, mine: mineOnly }),
   });
 
   const orders = data?.salesOrders || [];

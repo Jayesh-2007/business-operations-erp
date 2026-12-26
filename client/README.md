@@ -24,13 +24,16 @@ client/
     │   ├── purchases.js      # Vendor & Purchase Order workflow API helpers
     │   ├── sales.js          # Customer, Sales Order, Impact Preview & Delivery helpers
     │   ├── manufacturing.js  # Manufacturing Order & Work Order execution helpers
-    │   └── audit.js          # Audit Logs query & SO Traceability API helpers
+    │   ├── audit.js          # Audit Logs query & SO Traceability API helpers
+    │   └── dashboard.js      # Dashboard KPIs & Global Ctrl+K search API helpers
     ├── context/
     │   └── AuthContext.jsx   # Session state, JWT persistence & canAccessModule() helper
     ├── components/
     │   └── layout/
-    │       └── AppShell.jsx  # Top bar (Hamburger Master Menu, Logo pill, User Avatar menu)
+    │       └── AppShell.jsx  # Top bar (Master Menu, Logo pill, Ctrl+K Palette, Avatar menu)
     └── pages/
+        ├── dashboard/
+        │   └── DashboardPage.jsx   # Real-time KPIs, All/My clickable pills, Risk Radar & Watchlist
         ├── auth/
         │   ├── LoginPage.jsx       # System User / System Admin login switcher & demo shortcuts
         │   ├── SignUpPage.jsx      # Sign up with live Login ID & password rule validation
@@ -66,7 +69,7 @@ client/
 | :--- | :--- | :--- |
 | `/login` | Public | Login as System User or System Administrator |
 | `/signup` | Public | System User self-registration with password strength validation |
-| `/` | `ProtectedRoute` | App Dashboard & accessible module overview |
+| `/` | `ProtectedRoute` | Real-Time App Dashboard (KPIs, clickable `All`/`My` pills, Risk Radar & Low-Stock Watchlist) |
 | `/profile` | `ProtectedRoute` | User Login Detail Management (Email & Position read-only) |
 | `/admin/users` | `ProtectedRoute` + `AdminRoute` | System Administrator Dashboard & User Management Form View (`Sales`, `Purchase`, `Manufacturing`, `Product` field tabs) |
 | `/products` | `ProtectedRoute` | Products List/Kanban View, Product Form View (MTS/MTO setup) & Stock Ledger Drawer |
@@ -75,7 +78,6 @@ client/
 | `/sales` | `ProtectedRoute` | Sales Orders List/Kanban View, SO Form, MTO Impact Preview, Deliver Modal & Customers Drawer |
 | `/manufacturing` | `ProtectedRoute` | Manufacturing Orders List/Kanban, MO Form (Components/Work Orders) & Shop-Floor Kiosk |
 | `/audit-logs` | `ProtectedRoute` | Audit Logs KPI Cards, Filters (`Date Range`, `User`, `Module`, `Actions`) & 9-column table |
-| `/modules/:slug` | `ProtectedRoute` | Fallback placeholder route |
 
 ---
 
