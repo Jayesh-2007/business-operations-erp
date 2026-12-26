@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   Activity,
+  Command,
   Factory,
   FileText,
   Layers,
@@ -10,6 +11,7 @@ import {
   LogOut,
   Menu,
   Package,
+  Search,
   ShoppingCart,
   Truck,
   User as UserIcon,
@@ -17,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { fetchHealth } from '../../api/client.js';
+import { globalSearchApi } from '../../api/dashboard.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 
 const MASTER_MENU_ITEMS = [
@@ -33,8 +36,30 @@ export function AppShell({ children }) {
   const { user, isSystemAdmin, canAccessModule, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const [avatarMenuOpen, setAvatarMenuOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [paletteQuery, setPaletteQuery] = useState('');
   const location = useLocation();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      }
+      if (e.key === 'Escape') {
+        setPaletteOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const { data: searchData } = useQuery({
+    queryKey: ['global-search', paletteQuery],
+    queryFn: () => globalSearchApi(paletteQuery),
+    enabled: paletteOpen && paletteQuery.trim().length > 0,
+  });
 
   const { data: health, isError, isLoading } = useQuery({
     queryKey: ['health'],
@@ -74,8 +99,19 @@ export function AppShell({ children }) {
           <span>Shiv Furniture Works</span>
         </Link>
 
-        {/* Right: API Status Pill & User Login Avatar */}
+        {/* Right: Command Palette, API Status Pill & User Login Avatar */}
         <div className="flex items-center gap-3 relative">
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs text-slate-500 transition"
+          >
+            <Search className="w-3.5 h-3.5" />
+            <span>Quick jump...</span>
+            <kbd className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-mono text-slate-500">
+              <Command className="w-2.5 h-2.5" />K
+            </kbd>
+          </button>
           <span
             className={`hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${
               isLoading
@@ -228,6 +264,85 @@ export function AppShell({ children }) {
       )}
 
       <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">{children}</main>
+
+      {/* Global Ctrl+K Command Palette */}
+      {paletteOpen && (
+        <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 p-4">
+          <div
+            className="fixed inset-0 bg-slate-950/45"
+            onClick={() => setPaletteOpen(false)}
+          />
+          <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden z-10">
+            <div className="flex items-center gap-2 px-4 py-3 border-b border-slate-200">
+              <Search className="w-4 h-4 text-slate-400" />
+              <input
+                type="text"
+                autoFocus
+                value={paletteQuery}
+                onChange={(e) => setPaletteQuery(e.target.value)}
+                placeholder="Search SO-, PO-, MO-, BOM-, or Product name..."
+                className="flex-1 text-sm focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setPaletteOpen(false)}
+                className="text-xs text-slate-400 hover:text-slate-600"
+              >
+                ESC
+              </button>
+            </div>
+
+            <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
+              {!paletteQuery.trim() ? (
+                <div className="p-4 space-y-1">
+                  <div className="text-[11px] font-semibold uppercase text-slate-400 mb-2">
+                    Quick Navigation
+                  </div>
+                  {visibleMenuItems.map((item) => (
+                    <button
+                      key={item.to}
+                      type="button"
+                      onClick={() => {
+                        setPaletteOpen(false);
+                        navigate(item.to);
+                      }}
+                      className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50 text-xs font-medium text-slate-700 flex items-center justify-between"
+                    >
+                      <span>{item.label}</span>
+                      <span className="text-[11px] text-slate-400">{item.to}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : (searchData?.results || []).length === 0 ? (
+                <div className="p-6 text-center text-xs text-slate-500">
+                  No matching records found for &ldquo;{paletteQuery}&rdquo;.
+                </div>
+              ) : (
+                (searchData?.results || []).map((r, idx) => (
+                  <button
+                    key={`${r.type}-${r.title}-${idx}`}
+                    type="button"
+                    onClick={() => {
+                      setPaletteOpen(false);
+                      setPaletteQuery('');
+                      navigate(r.to);
+                    }}
+                    className="w-full text-left px-4 py-3 hover:bg-amber-50/60 flex items-center justify-between text-xs"
+                  >
+                    <div>
+                      <div className="font-semibold text-slate-900">{r.title}</div>
+                      <div className="text-slate-500">{r.subtitle}</div>
+                    </div>
+                    <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[11px] font-medium">
+                      {r.type}
+                    </span>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

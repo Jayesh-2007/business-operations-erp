@@ -15,6 +15,7 @@ import customerRoutes from './routes/customer.routes.js';
 import salesRoutes from './routes/sales.routes.js';
 import manufacturingRoutes from './routes/manufacturing.routes.js';
 import auditRoutes from './routes/audit.routes.js';
+import dashboardRoutes from './routes/dashboard.routes.js';
 import { notFoundHandler, errorHandler } from './middleware/error.middleware.js';
 
 export function createApp() {
@@ -45,6 +46,7 @@ export function createApp() {
   app.use('/api/v1/sales-orders', salesRoutes);
   app.use('/api/v1/manufacturing-orders', manufacturingRoutes);
   app.use('/api/v1/audit-logs', auditRoutes);
+  app.use('/api/v1/dashboard', dashboardRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

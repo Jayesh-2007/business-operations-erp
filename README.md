@@ -42,15 +42,10 @@ Copy `server/.env.example` to `server/.env` and update values if needed:
 cp server/.env.example server/.env
 ```
 
-### 4. Seed Default Users & Sample Products, Then Run Both Servers
-Seed the System Administrator, demo ERP users, and Shiv Furniture Works sample products (requires MongoDB running locally):
+### 4. Seed Shiv Furniture Works Data & Run Both Servers
+Seed everything in one command (Users, Products, Work Centers, BoMs, Vendors, Customers, and Sample Orders — requires MongoDB running locally):
 ```bash
-npm --prefix server run seed:users
-npm --prefix server run seed:products
-npm --prefix server run seed:boms
-npm --prefix server run seed:purchases
-npm --prefix server run seed:sales
-npm --prefix server run seed:manufacturing
+npm --prefix server run seed:all
 ```
 From the root `ERP/` directory:
 ```bash
@@ -79,7 +74,7 @@ npm run build   # Builds production bundle in client/dist/
 | **Module 5** | Completed | Sales Orders & Automated Procurement Engine (MTS / MTO) |
 | **Module 6** | Completed | Manufacturing Orders (MO) & Shop-Floor Work Orders |
 | **Module 7** | Completed | Audit Logs & Demand-to-Delivery Traceability |
-| **Module 8** | Next | Real-Time Operational Dashboard & Seed Data |
+| **Module 8** | Completed | Real-Time Operational Dashboard, Risk Radar, Ctrl+K Palette & Master Seed |
 
 ---
 

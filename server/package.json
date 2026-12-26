@@ -12,6 +12,7 @@
     "seed:purchases": "node src/seed/seedPurchases.js",
     "seed:sales": "node src/seed/seedSales.js",
     "seed:manufacturing": "node src/seed/seedManufacturing.js",
+    "seed:all": "node src/seed/seedAll.js",
     "test": "vitest run",
     "test:watch": "vitest"
   },
