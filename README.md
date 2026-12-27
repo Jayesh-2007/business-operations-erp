@@ -75,6 +75,7 @@ npm run build   # Builds production bundle in client/dist/
 | **Module 6** | Completed | Manufacturing Orders (MO) & Shop-Floor Work Orders |
 | **Module 7** | Completed | Audit Logs & Demand-to-Delivery Traceability |
 | **Module 8** | Completed | Real-Time Operational Dashboard, Risk Radar, Ctrl+K Palette & Master Seed |
+| **Module 9.1** | Completed | AI Worker Assistant Foundation: WhatsApp phone binding, vernacular aliases & `AiCommandLog` |
 
 ---
 

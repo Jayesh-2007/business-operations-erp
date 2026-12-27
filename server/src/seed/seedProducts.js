@@ -7,6 +7,7 @@ const DEMO_PRODUCTS = [
   {
     name: 'Wooden Table',
     category: 'Finished Goods',
+    aliases: ['લાકડાનું ટેબલ', 'ટેબલ', 'lakda nu table', 'table'],
     isRawMaterial: false,
     unit: 'Units',
     salesPrice: 6500,
@@ -19,6 +20,7 @@ const DEMO_PRODUCTS = [
   {
     name: 'Office Chair',
     category: 'Finished Goods',
+    aliases: ['ખુરશી', 'ઓફિસ ખુરશી', 'khurshi', 'chair'],
     isRawMaterial: false,
     unit: 'Units',
     salesPrice: 4200,
@@ -29,6 +31,7 @@ const DEMO_PRODUCTS = [
   {
     name: 'Dining Table',
     category: 'Finished Goods',
+    aliases: ['ડાઇનિંગ ટેબલ', 'મોટું ટેબલ', 'dining table', 'dining'],
     isRawMaterial: false,
     unit: 'Units',
     salesPrice: 12500,
@@ -41,6 +44,7 @@ const DEMO_PRODUCTS = [
   {
     name: 'Wooden Legs',
     category: 'Raw Materials',
+    aliases: ['પાયા', 'ટેબલના પાયા', 'paya', 'lakda na paya', 'legs'],
     isRawMaterial: true,
     unit: 'Units',
     salesPrice: 450,
@@ -53,6 +57,7 @@ const DEMO_PRODUCTS = [
   {
     name: 'Wooden Top',
     category: 'Raw Materials',
+    aliases: ['સાગવાન', 'સાગવાન પાટિયું', 'પાટિયું', 'sagwan', 'patiyu', 'wooden top'],
     isRawMaterial: true,
     unit: 'Units',
     salesPrice: 2200,
@@ -65,6 +70,7 @@ const DEMO_PRODUCTS = [
   {
     name: 'Screws',
     category: 'Hardware',
+    aliases: ['સ્ક્રૂ', 'ખીલી', 'screw', 'khili', 'nut bolt'],
     isRawMaterial: true,
     unit: 'Units',
     salesPrice: 10,
@@ -77,7 +83,13 @@ const DEMO_PRODUCTS = [
 export async function seedProducts() {
   for (const item of DEMO_PRODUCTS) {
     const existing = await Product.findOne({ name: item.name });
-    if (existing) continue;
+    if (existing) {
+      if ((!existing.aliases || existing.aliases.length === 0) && item.aliases?.length) {
+        existing.aliases = item.aliases;
+        await existing.save();
+      }
+      continue;
+    }
     await createProduct(item, null);
   }
 }

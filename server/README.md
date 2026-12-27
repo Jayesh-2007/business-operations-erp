@@ -35,7 +35,10 @@ server/
 │   │   ├── Customer.js           # Customer directory (CUST-XXXXXX)
 │   │   ├── ManufacturingOrder.js # MO + Work Orders schema (populated from BoM / MTO)
 │   │   ├── SalesOrder.js         # SO workflow + linked auto-created PO/MO references
-│   │   └── AuditLog.js           # Immutable audit trail (Create/Update/Delete, field diffs)
+│   │   ├── AuditLog.js           # Immutable audit trail (Create/Update/Delete, field diffs)
+│   │   └── AiCommandLog.js       # AI Assistant command ledger & WhatsApp idempotency
+│   ├── utils/
+│   │   └── phone.js              # E.164 WhatsApp phone & vernacular alias normalizers
 │   ├── services/
 │   │   ├── auth.service.js        # Signup, login, profile updates & staff directory
 │   │   ├── user.service.js        # Admin user search, position & permission management
@@ -48,9 +51,10 @@ server/
 │   │   ├── customer.service.js      # Customer CRUD & sequential CUST- codes
 │   │   ├── procurement.service.js   # MTO shortage engine spawning PO / MO with scaled BoM
 │   │   ├── sales.service.js         # SO workflow, impact preview, traceability, reserve, deliver
-│   │   ├── manufacturing.service.js # MO workflow, Work Orders execution, consume & produce
-│   │   ├── audit.service.js         # Audit log writer + KPI & filterable query engine
-│   │   └── dashboard.service.js     # Real-time KPIs, All/My breakdowns, Risk Radar & Search
+│   │   ├── manufacturing.service.js    # MO workflow, Work Orders execution, consume & produce
+│   │   ├── audit.service.js            # Audit log writer + KPI & filterable query engine
+│   │   ├── dashboard.service.js        # Real-time KPIs, All/My breakdowns, Risk Radar & Search
+│   │   └── assistantContext.service.js # Worker phone->RBAC lookup, alias grounding & command logs
 │   ├── controllers/
 │   │   ├── auth.controller.js
 │   │   ├── user.controller.js
@@ -63,7 +67,8 @@ server/
 │   │   ├── sales.controller.js
 │   │   ├── manufacturing.controller.js
 │   │   ├── audit.controller.js
-│   │   └── dashboard.controller.js
+│   │   ├── dashboard.controller.js
+│   │   └── assistant.controller.js
 │   ├── routes/
 │   │   ├── health.routes.js        # GET /api/v1/health
 │   │   ├── auth.routes.js          # /api/v1/auth/*
@@ -77,7 +82,8 @@ server/
 │   │   ├── sales.routes.js         # /api/v1/sales-orders/*
 │   │   ├── manufacturing.routes.js # /api/v1/manufacturing-orders/*
 │   │   ├── audit.routes.js         # /api/v1/audit-logs/*
-│   │   └── dashboard.routes.js     # /api/v1/dashboard/*
+│   │   ├── dashboard.routes.js     # /api/v1/dashboard/*
+│   │   └── assistant.routes.js     # /api/v1/assistant/*
 │   └── seed/
 │       ├── seedUsers.js         # Seeds sysadmin + sample Sales/Purchase/Manufacturing users
 │       ├── seedProducts.js      # Seeds Shiv Furniture Works finished goods & raw materials
@@ -95,7 +101,8 @@ server/
     ├── sales-procurement.test.js   # MTS vs MTO (PO/MO auto-creation), impact preview, deliver & cancel
     ├── manufacturing.test.js       # MO BoM scaling, Work Order execution, consume/produce & RBAC tests
     ├── audit-traceability.test.js  # AuditLog KPIs/filters, field diffs & SO traceability tree tests
-    └── dashboard.test.js           # Real-time KPIs, All/My counts, Risk Radar & Ctrl+K RBAC search
+    ├── dashboard.test.js           # Real-time KPIs, All/My counts, Risk Radar & Ctrl+K RBAC search
+    └── assistant-foundation.test.js # Phone->RBAC binding, Gujarati alias grounding & AiCommandLog tests
 ```
 
 ---
@@ -237,6 +244,15 @@ Base URL: `/api/v1`
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/v1/dashboard/summary` | Bearer JWT | Real-time KPIs, RBAC-filtered `All`/`My` order breakdowns, Risk Radar & low-stock alerts |
 | `GET` | `/api/v1/dashboard/search` | Bearer JWT | RBAC-filtered global search (`?q=`) powering the `Ctrl+K` Command Palette |
+
+### AI Worker Assistant Foundation (Module 9.1)
+
+| Method | Endpoint | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/assistant/context` | Bearer JWT | Grounded ERP snapshot (SO/MO/PO/Product/WorkCenter alias matching) + worker's permitted intents |
+| `POST` | `/api/v1/assistant/resolve-worker` | System Admin | Resolve E.164 WhatsApp/mobile phone to active user and validate intent RBAC permission |
+| `GET` | `/api/v1/assistant/logs` | Bearer JWT | Filterable `AiCommandLog` history + KPIs (workers see own logs; Admins/`auditLogs:view` see all) |
+| `GET` | `/api/v1/assistant/logs/:id` | Bearer JWT | Fetch single `AiCommandLog` entry (scoped to owner or supervisor) |
 
 ---
 

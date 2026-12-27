@@ -159,6 +159,19 @@ ERP/
 - **Frontend:** Role-aware Real-Time Dashboard with clickable KPI cards (clicking "Delayed Orders" filters directly to delayed items) + optional Socket.IO live refresh.
 - **Git Branch:** `feat/module-8-dashboard-polish`
 
+### Module 9 — Voice & WhatsApp-First AI Worker Assistant
+- **Module 9.1 — Foundation (Phone Auth, Vernacular Aliases & AI Command Ledger):**
+  - Normalize E.164 `whatsappNumber` + `preferredLanguage` (`gu | hi | en`) on `User` and bind phone lookup to RBAC module permissions.
+  - Add vernacular `aliases` on `Product` and `WorkCenter` so Gujarati/Hindi/Hinglish shop-floor nicknames resolve to exact ERP records.
+  - Create `AiCommandLog` model with `whatsappMessageId` idempotency, state tracking (`PendingConfirmation` -> `Executed`/`Rejected`), and supervisor log APIs (`/api/v1/assistant/context`, `/api/v1/assistant/logs`).
+  - **Git Branch:** `feat/module-9-1-assistant-foundation`
+- **Module 9.2 — AI Brain (Speech-to-Text, Intent Parser & Transactional Executor):**
+  - Multilingual STT adapter + Zod-validated LLM intent parser grounded with live MongoDB context + transactional executor wrapping existing MO, Inventory, PO, and Query services.
+- **Module 9.3 — WhatsApp Gateway & 2-Step Confirmation Engine:**
+  - Meta WhatsApp Cloud API webhook verification, media download, and interactive Confirm/Cancel button flow.
+- **Module 9.4 — ERP Frontend (Voice Mic, Simulator & Supervisor Console):**
+  - Shop-floor Kiosk & Header voice mic, built-in WhatsApp/Voice Simulator drawer (`/assistant`), alias tags UI, and AI Command Center audit view.
+
 ---
 
 ## 4. Testing Strategy (Per Module & End-to-End)

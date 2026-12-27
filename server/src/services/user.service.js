@@ -8,6 +8,7 @@ import {
 } from '../constants/roles.js';
 import { User } from '../models/User.js';
 import { AppError } from '../middleware/error.middleware.js';
+import { normalizeWhatsAppPhone } from '../utils/phone.js';
 import { recordAudit } from './audit.service.js';
 
 const actionSchema = z.object({
@@ -27,6 +28,9 @@ export const adminUpdateUserSchema = z.object({
   position: z.string().trim().min(1).max(80).optional(),
   roleType: z.enum([ROLE_TYPES.SYSTEM_ADMIN, ROLE_TYPES.SYSTEM_USER]).optional(),
   isActive: z.boolean().optional(),
+  whatsappNumber: z.string().trim().max(25).optional(),
+  preferredLanguage: z.enum(['gu', 'hi', 'en']).optional(),
+  voiceAssistantEnabled: z.boolean().optional(),
   applyPositionPreset: z.boolean().optional(),
   moduleAccess: z
     .object({
@@ -92,6 +96,30 @@ export async function adminUpdateUser(userId, payload, actor = null) {
 
   if (payload.isActive !== undefined) {
     user.isActive = payload.isActive;
+  }
+
+  if (payload.preferredLanguage !== undefined) {
+    user.preferredLanguage = payload.preferredLanguage;
+  }
+
+  if (payload.voiceAssistantEnabled !== undefined) {
+    user.voiceAssistantEnabled = payload.voiceAssistantEnabled;
+  }
+
+  if (payload.whatsappNumber !== undefined) {
+    const normalized = normalizeWhatsAppPhone(payload.whatsappNumber);
+    if (normalized) {
+      const collision = await User.findOne({
+        whatsappNumber: normalized,
+        _id: { $ne: userId },
+      });
+      if (collision) {
+        throw new AppError('WhatsApp number is already linked to another user', 409);
+      }
+      user.whatsappNumber = normalized;
+    } else {
+      user.whatsappNumber = undefined;
+    }
   }
 
   if (payload.moduleAccess) {
