@@ -2,11 +2,13 @@ import { z } from 'zod';
 import { AppError } from '../middleware/error.middleware.js';
 import { getNextSequence } from '../models/Counter.js';
 import { WorkCenter } from '../models/WorkCenter.js';
+import { normalizeAliases } from '../utils/phone.js';
 
 export const createWorkCenterSchema = z.object({
   code: z.string().trim().max(20).optional(),
   name: z.string().trim().min(1, 'Work Center name is required').max(100),
   location: z.string().trim().max(120).optional().default('Main Factory Floor'),
+  aliases: z.union([z.array(z.string()), z.string()]).optional(),
   hourlyCost: z.coerce.number().min(0).default(0),
   capacityPerDay: z.coerce.number().int().min(1).default(8),
 });
@@ -17,7 +19,12 @@ export async function listWorkCenters(search = '') {
   const query = { isActive: true };
   if (search.trim()) {
     const regex = new RegExp(search.trim(), 'i');
-    query.$or = [{ name: regex }, { code: regex }, { location: regex }];
+    query.$or = [
+      { name: regex },
+      { code: regex },
+      { location: regex },
+      { aliases: regex },
+    ];
   }
   return WorkCenter.find(query).sort({ name: 1 });
 }
@@ -38,6 +45,7 @@ export async function createWorkCenter(payload) {
     code,
     name: payload.name,
     location: payload.location || 'Main Factory Floor',
+    aliases: normalizeAliases(payload.aliases),
     hourlyCost: payload.hourlyCost ?? 0,
     capacityPerDay: payload.capacityPerDay ?? 8,
   });
@@ -49,6 +57,7 @@ export async function updateWorkCenter(id, payload) {
 
   if (payload.name !== undefined) wc.name = payload.name;
   if (payload.location !== undefined) wc.location = payload.location;
+  if (payload.aliases !== undefined) wc.aliases = normalizeAliases(payload.aliases);
   if (payload.hourlyCost !== undefined) wc.hourlyCost = payload.hourlyCost;
   if (payload.capacityPerDay !== undefined) wc.capacityPerDay = payload.capacityPerDay;
 

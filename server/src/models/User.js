@@ -79,6 +79,20 @@ const userSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    whatsappNumber: {
+      type: String,
+      trim: true,
+      default: undefined,
+    },
+    preferredLanguage: {
+      type: String,
+      enum: ['gu', 'hi', 'en'],
+      default: 'gu',
+    },
+    voiceAssistantEnabled: {
+      type: Boolean,
+      default: true,
+    },
     avatarDataUrl: {
       type: String,
       default: '',
@@ -102,6 +116,8 @@ const userSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+userSchema.index({ whatsappNumber: 1 }, { unique: true, sparse: true });
 
 userSchema.methods.toSafeObject = function toSafeObject() {
   const obj = this.toObject({ virtuals: true });

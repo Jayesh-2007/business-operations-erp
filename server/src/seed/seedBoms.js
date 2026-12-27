@@ -8,9 +8,27 @@ import { createWorkCenter } from '../services/workCenter.service.js';
 import { seedProducts } from './seedProducts.js';
 
 const DEMO_WORK_CENTERS = [
-  { name: 'Assembly Line', location: 'Floor 1 - Bay A', hourlyCost: 350, capacityPerDay: 8 },
-  { name: 'Paint Floor', location: 'Floor 1 - Spray Booth', hourlyCost: 280, capacityPerDay: 8 },
-  { name: 'Packaging Unit', location: 'Floor 2 - Dispatch Bay', hourlyCost: 180, capacityPerDay: 10 },
+  {
+    name: 'Assembly Line',
+    location: 'Floor 1 - Bay A',
+    aliases: ['એસેમ્બલી', 'જડતર', 'કટિંગ', 'assembly', 'cutting', 'jodtar'],
+    hourlyCost: 350,
+    capacityPerDay: 8,
+  },
+  {
+    name: 'Paint Floor',
+    location: 'Floor 1 - Spray Booth',
+    aliases: ['પોલિશિંગ', 'પેઇન્ટિંગ', 'રંગકામ', 'polishing', 'polish', 'painting'],
+    hourlyCost: 280,
+    capacityPerDay: 8,
+  },
+  {
+    name: 'Packaging Unit',
+    location: 'Floor 2 - Dispatch Bay',
+    aliases: ['પેકિંગ', 'ડિસ્પેચ', 'packing', 'packaging'],
+    hourlyCost: 180,
+    capacityPerDay: 10,
+  },
 ];
 
 export async function seedBoms() {
@@ -21,6 +39,9 @@ export async function seedBoms() {
     let existing = await WorkCenter.findOne({ name: wc.name, isActive: true });
     if (!existing) {
       existing = await createWorkCenter(wc);
+    } else if ((!existing.aliases || existing.aliases.length === 0) && wc.aliases?.length) {
+      existing.aliases = wc.aliases;
+      await existing.save();
     }
     wcMap[wc.name] = existing;
   }

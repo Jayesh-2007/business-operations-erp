@@ -9,6 +9,7 @@ import {
 } from '../constants/roles.js';
 import { User } from '../models/User.js';
 import { AppError } from '../middleware/error.middleware.js';
+import { normalizeWhatsAppPhone } from '../utils/phone.js';
 
 export const signupSchema = z.object({
   loginId: z
@@ -26,6 +27,9 @@ export const signupSchema = z.object({
     .regex(/[^a-zA-Z0-9]/, 'Password must include a special character'),
   name: z.string().trim().max(100).optional(),
   position: z.string().trim().max(80).optional(),
+  mobileNumber: z.string().trim().max(25).optional(),
+  whatsappNumber: z.string().trim().max(25).optional(),
+  preferredLanguage: z.enum(['gu', 'hi', 'en']).optional(),
 });
 
 export const loginSchema = z.object({
@@ -38,6 +42,9 @@ export const updateProfileSchema = z.object({
   name: z.string().trim().min(1, 'Name cannot be empty').max(100).optional(),
   address: z.string().trim().max(300).optional(),
   mobileNumber: z.string().trim().max(25).optional(),
+  whatsappNumber: z.string().trim().max(25).optional(),
+  preferredLanguage: z.enum(['gu', 'hi', 'en']).optional(),
+  voiceAssistantEnabled: z.boolean().optional(),
   avatarDataUrl: z
     .string()
     .max(500000, 'Profile photo must be smaller than 500KB')
@@ -73,6 +80,15 @@ export async function signupUser(payload) {
 
   const passwordHash = await bcrypt.hash(payload.password, 10);
   const position = payload.position || 'Sales User';
+  const rawPhone = payload.whatsappNumber ?? payload.mobileNumber ?? '';
+  const normalizedWhatsapp = normalizeWhatsAppPhone(rawPhone);
+
+  if (normalizedWhatsapp) {
+    const existingPhone = await User.findOne({ whatsappNumber: normalizedWhatsapp });
+    if (existingPhone) {
+      throw new AppError('WhatsApp / Mobile number is already linked to another user', 409);
+    }
+  }
 
   const user = await User.create({
     loginId: payload.loginId,
@@ -81,6 +97,9 @@ export async function signupUser(payload) {
     roleType: ROLE_TYPES.SYSTEM_USER,
     position,
     name: payload.name || payload.loginId,
+    mobileNumber: payload.mobileNumber || payload.whatsappNumber || '',
+    ...(normalizedWhatsapp ? { whatsappNumber: normalizedWhatsapp } : {}),
+    preferredLanguage: payload.preferredLanguage || 'gu',
     moduleAccess: buildModuleAccessForPosition(position),
     fieldPermissions: buildDefaultFieldPermissions(),
   });
@@ -117,14 +136,42 @@ export async function loginUser({ loginId, password, loginAs }) {
  */
 export async function updateOwnProfile(userId, updates) {
   const allowedFields = {};
+  const unsetFields = {};
   if (updates.name !== undefined) allowedFields.name = updates.name;
   if (updates.address !== undefined) allowedFields.address = updates.address;
   if (updates.mobileNumber !== undefined) allowedFields.mobileNumber = updates.mobileNumber;
+  if (updates.preferredLanguage !== undefined) allowedFields.preferredLanguage = updates.preferredLanguage;
+  if (updates.voiceAssistantEnabled !== undefined) {
+    allowedFields.voiceAssistantEnabled = updates.voiceAssistantEnabled;
+  }
   if (updates.avatarDataUrl !== undefined) allowedFields.avatarDataUrl = updates.avatarDataUrl;
+
+  if (updates.whatsappNumber !== undefined || updates.mobileNumber !== undefined) {
+    const candidatePhone =
+      updates.whatsappNumber !== undefined ? updates.whatsappNumber : updates.mobileNumber;
+    const normalized = normalizeWhatsAppPhone(candidatePhone);
+    if (normalized) {
+      const collision = await User.findOne({
+        whatsappNumber: normalized,
+        _id: { $ne: userId },
+      });
+      if (collision) {
+        throw new AppError('WhatsApp / Mobile number is already linked to another user', 409);
+      }
+      allowedFields.whatsappNumber = normalized;
+    } else if (updates.whatsappNumber !== undefined) {
+      unsetFields.whatsappNumber = 1;
+    }
+  }
+
+  const updateDoc = { $set: allowedFields };
+  if (Object.keys(unsetFields).length > 0) {
+    updateDoc.$unset = unsetFields;
+  }
 
   const updated = await User.findByIdAndUpdate(
     userId,
-    { $set: allowedFields },
+    updateDoc,
     { new: true, runValidators: true }
   );
 

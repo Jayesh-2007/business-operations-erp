@@ -28,6 +28,11 @@ const productSchema = new mongoose.Schema(
       trim: true,
       default: 'Furniture',
     },
+    aliases: {
+      type: [String],
+      default: [],
+      index: true,
+    },
     isRawMaterial: {
       type: Boolean,
       default: false,

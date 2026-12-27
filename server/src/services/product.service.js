@@ -6,12 +6,14 @@ import { PROCUREMENT_METHODS, Product } from '../models/Product.js';
 import { StockLedger } from '../models/StockLedger.js';
 import { recordAudit, recordAuditBatch } from './audit.service.js';
 import { adjustOnHand, getProductLedger } from './inventory.service.js';
+import { normalizeAliases } from '../utils/phone.js';
 
 const baseProductSchema = z.object({
   name: z.string().trim().min(1, 'Product name is required').max(120),
   reference: z.string().trim().max(24).optional(),
   unit: z.string().trim().min(1).max(30).default('Units'),
   category: z.string().trim().max(60).default('Furniture'),
+  aliases: z.union([z.array(z.string()), z.string()]).optional(),
   isRawMaterial: z.boolean().default(false),
   salesPrice: z.coerce.number().min(0, 'Sales Price cannot be negative'),
   costPrice: z.coerce.number().min(0, 'Cost Price cannot be negative'),
@@ -86,7 +88,12 @@ export async function listProducts({ search = '', strategy = '' } = {}) {
   const query = { isActive: true };
   if (search.trim()) {
     const regex = new RegExp(search.trim(), 'i');
-    query.$or = [{ name: regex }, { reference: regex }, { category: regex }];
+    query.$or = [
+      { name: regex },
+      { reference: regex },
+      { category: regex },
+      { aliases: regex },
+    ];
   }
   if (strategy === 'MTO') query.procureOnDemand = true;
   if (strategy === 'MTS') query.procureOnDemand = false;
@@ -119,6 +126,7 @@ export async function createProduct(payload, actor = null) {
           name: payload.name,
           unit: payload.unit || 'Units',
           category: payload.category || 'Furniture',
+          aliases: normalizeAliases(payload.aliases),
           isRawMaterial: Boolean(payload.isRawMaterial),
           salesPrice: payload.salesPrice,
           costPrice: payload.costPrice,
@@ -211,6 +219,7 @@ export async function updateProduct(productId, payload, actor = null) {
     }
     if (payload.unit !== undefined) product.unit = payload.unit;
     if (payload.category !== undefined) product.category = payload.category;
+    if (payload.aliases !== undefined) product.aliases = normalizeAliases(payload.aliases);
     if (payload.isRawMaterial !== undefined) product.isRawMaterial = payload.isRawMaterial;
     if (payload.salesPrice !== undefined) {
       track('Sales Price', product.salesPrice, payload.salesPrice);

@@ -21,6 +21,11 @@ const workCenterSchema = new mongoose.Schema(
       trim: true,
       default: 'Main Factory Floor',
     },
+    aliases: {
+      type: [String],
+      default: [],
+      index: true,
+    },
     hourlyCost: {
       type: Number,
       min: 0,

@@ -7,6 +7,7 @@ import {
   buildModuleAccessForPosition,
 } from '../constants/roles.js';
 import { User } from '../models/User.js';
+import { normalizeWhatsAppPhone } from '../utils/phone.js';
 
 const DEMO_USERS = [
   {
@@ -53,8 +54,16 @@ const DEMO_USERS = [
 
 export async function seedUsers() {
   for (const entry of DEMO_USERS) {
+    const whatsappNumber = normalizeWhatsAppPhone(entry.mobileNumber);
     const existing = await User.findOne({ loginId: entry.loginId });
-    if (existing) continue;
+    if (existing) {
+      if (!existing.whatsappNumber && whatsappNumber) {
+        existing.whatsappNumber = whatsappNumber;
+        existing.preferredLanguage = existing.preferredLanguage || 'gu';
+        await existing.save();
+      }
+      continue;
+    }
 
     const passwordHash = await bcrypt.hash(entry.password, 10);
     await User.create({
@@ -66,6 +75,9 @@ export async function seedUsers() {
       name: entry.name,
       address: entry.address,
       mobileNumber: entry.mobileNumber,
+      whatsappNumber,
+      preferredLanguage: 'gu',
+      voiceAssistantEnabled: true,
       moduleAccess: buildModuleAccessForPosition(entry.position),
       fieldPermissions: buildDefaultFieldPermissions(),
     });
