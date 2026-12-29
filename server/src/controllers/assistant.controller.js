@@ -6,6 +6,10 @@ import {
   resolveErpEntitiesByText,
   resolveWorkerByPhone,
 } from '../services/assistantContext.service.js';
+import {
+  confirmAssistantCommand,
+  interpretAssistantCommand,
+} from '../services/assistantExecutor.service.js';
 
 export async function getAssistantContextController(req, res, next) {
   try {
@@ -70,6 +74,24 @@ export async function getAssistantLogController(req, res, next) {
   try {
     const log = await getAssistantLogById(req.params.id, req.user);
     res.json({ ok: true, log });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function interpretCommandController(req, res, next) {
+  try {
+    const result = await interpretAssistantCommand(req.body, req.user);
+    res.json({ ok: true, ...result });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function confirmCommandController(req, res, next) {
+  try {
+    const result = await confirmAssistantCommand(req.params.id, req.body, req.user);
+    res.json({ ok: true, ...result });
   } catch (error) {
     next(error);
   }

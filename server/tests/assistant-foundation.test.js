@@ -40,8 +40,8 @@ describe('Module 9.1: Assistant Foundation (Phone Auth, Aliases & Command Ledger
 
   beforeAll(async () => {
     const options = fs.existsSync(LOCAL_MONGOD)
-      ? { binary: { systemBinary: LOCAL_MONGOD } }
-      : {};
+      ? { binary: { systemBinary: LOCAL_MONGOD }, instance: { launchTimeout: 30000 } }
+      : { instance: { launchTimeout: 30000 } };
     mongod = await MongoMemoryServer.create(options);
     await mongoose.connect(mongod.getUri());
     app = createApp();
