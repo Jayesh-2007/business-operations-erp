@@ -54,7 +54,10 @@ server/
 │   │   ├── manufacturing.service.js    # MO workflow, Work Orders execution, consume & produce
 │   │   ├── audit.service.js            # Audit log writer + KPI & filterable query engine
 │   │   ├── dashboard.service.js        # Real-time KPIs, All/My breakdowns, Risk Radar & Search
-│   │   └── assistantContext.service.js # Worker phone->RBAC lookup, alias grounding & command logs
+│   │   ├── assistantContext.service.js # Worker phone->RBAC lookup, alias grounding & command logs
+│   │   ├── stt.service.js              # Multilingual Speech-to-Text (Gemini audio / pluggable STT)
+│   │   ├── aiIntent.service.js         # Zod-validated intent extraction (Gemini + Gujarati/Hindi rules)
+│   │   └── assistantExecutor.service.js # 2-step confirmation & transactional ERP command execution
 │   ├── controllers/
 │   │   ├── auth.controller.js
 │   │   ├── user.controller.js
@@ -102,7 +105,8 @@ server/
     ├── manufacturing.test.js       # MO BoM scaling, Work Order execution, consume/produce & RBAC tests
     ├── audit-traceability.test.js  # AuditLog KPIs/filters, field diffs & SO traceability tree tests
     ├── dashboard.test.js           # Real-time KPIs, All/My counts, Risk Radar & Ctrl+K RBAC search
-    └── assistant-foundation.test.js # Phone->RBAC binding, Gujarati alias grounding & AiCommandLog tests
+    ├── assistant-foundation.test.js # Phone->RBAC binding, Gujarati alias grounding & AiCommandLog tests
+    └── assistant-brain.test.js     # Voice STT, Gujarati intent parsing, MO/Stock/PO execution & RBAC tests
 ```
 
 ---
@@ -117,6 +121,10 @@ server/
 | `CLIENT_ORIGIN` | `http://localhost:5173` | Allowed CORS origin for the Vite client |
 | `JWT_SECRET` | *(dev fallback in `env.js`)* | Secret used to sign JWT tokens (Module 1+) |
 | `JWT_EXPIRES_IN` | `7d` | JWT expiration window |
+| `GEMINI_API_KEY` | `""` *(optional)* | Gemini API key for audio transcription & LLM intent parsing (deterministic parser works without key) |
+| `GEMINI_MODEL` | `gemini-2.5-flash` | Gemini model used for multilingual STT and structured JSON intent parsing |
+| `ASSISTANT_AUTO_EXECUTE_READS` | `true` | Auto-execute read-only stock/order status queries without 2-step confirm |
+| `ASSISTANT_CONFIRM_TTL_MINUTES` | `15` | Expiry window in minutes for pending voice/WhatsApp confirmation commands |
 
 ---
 
@@ -245,12 +253,14 @@ Base URL: `/api/v1`
 | `GET` | `/api/v1/dashboard/summary` | Bearer JWT | Real-time KPIs, RBAC-filtered `All`/`My` order breakdowns, Risk Radar & low-stock alerts |
 | `GET` | `/api/v1/dashboard/search` | Bearer JWT | RBAC-filtered global search (`?q=`) powering the `Ctrl+K` Command Palette |
 
-### AI Worker Assistant Foundation (Module 9.1)
+### AI Worker Assistant Foundation & Brain (Modules 9.1–9.2)
 
 | Method | Endpoint | Auth | Description |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/v1/assistant/context` | Bearer JWT | Grounded ERP snapshot (SO/MO/PO/Product/WorkCenter alias matching) + worker's permitted intents |
 | `POST` | `/api/v1/assistant/resolve-worker` | System Admin | Resolve E.164 WhatsApp/mobile phone to active user and validate intent RBAC permission |
+| `POST` | `/api/v1/assistant/interpret` | Bearer JWT | Transcribe voice/text, parse intent against live ERP context, auto-run queries or stage 2-step confirmation |
+| `POST` | `/api/v1/assistant/confirm/:id` | Bearer JWT | Confirm, cancel (`confirm: false`), or disambiguate (`selectedCandidateId`) and execute transactionally |
 | `GET` | `/api/v1/assistant/logs` | Bearer JWT | Filterable `AiCommandLog` history + KPIs (workers see own logs; Admins/`auditLogs:view` see all) |
 | `GET` | `/api/v1/assistant/logs/:id` | Bearer JWT | Fetch single `AiCommandLog` entry (scoped to owner or supervisor) |
 

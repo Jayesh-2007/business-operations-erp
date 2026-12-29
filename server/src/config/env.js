@@ -8,6 +8,10 @@ const envSchema = z.object({
   CLIENT_ORIGIN: z.string().default('http://localhost:5173'),
   JWT_SECRET: z.string().min(16).default('dev-shiv-furniture-erp-secret-key-2026'),
   JWT_EXPIRES_IN: z.string().default('7d'),
+  GEMINI_API_KEY: z.string().optional().default(''),
+  GEMINI_MODEL: z.string().default('gemini-2.5-flash'),
+  ASSISTANT_AUTO_EXECUTE_READS: z.coerce.boolean().default(true),
+  ASSISTANT_CONFIRM_TTL_MINUTES: z.coerce.number().int().positive().default(15),
 });
 
 const parsed = envSchema.safeParse(process.env);
